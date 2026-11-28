@@ -17,7 +17,7 @@ trap cleanup EXIT
 
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta la herramienta del sistema: $1"; }
-for tool in curl python3 tar sha256sum sha512sum find mktemp cp chmod; do need "$tool"; done
+for tool in curl python3 tar sha256sum sha512sum find mktemp cp chmod grep sort tail awk sed df; do need "$tool"; done
 
 ARCH="$(uname -m)"
 [[ "$ARCH" == "x86_64" ]] || fail "Esta preparación automática necesita EducaAndOS de 64 bits x86_64. Arquitectura detectada: $ARCH."
@@ -217,6 +217,36 @@ chmod u+x "$QEMU_BIN" "$QEMU_IMG" 2>/dev/null || true
 "$QEMU_IMG" --version >/dev/null 2>&1 || fail "qemu-img portable no arranca en este EducaAndOS."
 
 "$LLAMA_BIN" --version >/dev/null 2>&1 || fail "El binario llama-server no arranca en este sistema. Revisa compatibilidad de CPU o bibliotecas."
+
+# Debian DVD-1, descargado y verificado desde Windows o directamente desde el mirror oficial.
+VM_DIR="$DATA/linux-vm"
+mkdir -p "$VM_DIR"
+ISO_PATH="$VM_DIR/debian-install.iso"
+ISO_META="$CACHE/debian-iso.meta"
+if [[ ! -f "$ISO_PATH" || ! -f "$ISO_META" ]]; then
+  printf '\nPreparando la ISO DVD-1 de Debian...\n'
+  DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd"
+  ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\.iso' | sort -Vu | tail -n1)"
+  [[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO DVD-1 de Debian."
+  curl -fsSL --retry 3 "$DEBIAN_BASE/SHA512SUMS" -o "$TMP/SHA512SUMS"
+  EXPECTED="$(awk -v f="$ISO_NAME" '$2==f || $2=="*"f {print $1; exit}' "$TMP/SHA512SUMS")"
+  [[ -n "$EXPECTED" ]] || fail "La ISO Debian no figura en SHA512SUMS."
+  curl -fL --retry 5 --retry-delay 2 "$DEBIAN_BASE/$ISO_NAME" -o "$ISO_PATH.part"
+  ACTUAL="$(sha512sum "$ISO_PATH.part" | awk '{print $1}')"
+  [[ "$ACTUAL" == "$EXPECTED" ]] || fail "La suma SHA-512 de Debian no coincide."
+  mv "$ISO_PATH.part" "$ISO_PATH"
+  printf '%s|%s\n' "$ISO_NAME" "$EXPECTED" > "$ISO_META"
+fi
+IFS='|' read -r ISO_NAME ISO_SHA < "$ISO_META"
+[[ -n "$ISO_NAME" && -n "$ISO_SHA" ]] || fail "La metadata de Debian está dañada."
+ACTUAL="$(sha512sum "$ISO_PATH" | awk '{print $1}')"
+[[ "$ACTUAL" == "$ISO_SHA" ]] || fail "La verificación SHA-512 de Debian ha fallado."
+DISK_PATH="$VM_DIR/debian.qcow2"
+if [[ ! -f "$DISK_PATH" ]]; then
+  printf 'Creando disco qcow2 dinámico de 32 GB (no reserva 32 GB de entrada)...\n'
+  "$QEMU_IMG" create -f qcow2 "$DISK_PATH" 32G
+fi
+
 printf '\nPREPARACIÓN COMPLETADA.\n'
 printf 'IA portable: Qwen3 4B Q4_K_M (2,5 GB).\n'
 printf 'No hace falta Ollama ni instalar programas globales.\n'
