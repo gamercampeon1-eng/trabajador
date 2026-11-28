@@ -159,11 +159,7 @@ export class MoodleConnector {
   }
 }
 
-export async function ollamaStatus() {
-  return { available: false, models: [], reason: "Este entorno usa llama.cpp portable; Ollama no es necesario." };
-}
-
-export async function generateAssignmentDraft({ task, assignment, model = "qwen3:8b", baseUrl = "http://127.0.0.1:11435/v1" }) {
+export async function generateAssignmentDraft({ task, assignment, baseUrl = "http://127.0.0.1:11435/v1", authorization }) {
   const description = [assignment?.intro || "", String(task || "")]
     .map((item) => item.trim()).filter(Boolean).join("\n\nInformación adicional del estudiante:\n");
   if (description.length < 10) throw new Error("Pega el enunciado o selecciona una actividad de Moodle.");
@@ -187,7 +183,7 @@ export async function generateAssignmentDraft({ task, assignment, model = "qwen3
   try {
     const response = await fetch(new URL("/chat/completions", baseUrl), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: authorization } : {}) },
       body: JSON.stringify({
         model: "Qwen3-4B-Q4_K_M",
         stream: false,
@@ -197,7 +193,7 @@ export async function generateAssignmentDraft({ task, assignment, model = "qwen3
       }),
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`Ollama respondió HTTP ${response.status}. Comprueba que tienes descargado el modelo ${model}.`);
+    if (!response.ok) throw new Error(`llama.cpp respondió HTTP ${response.status}. Comprueba el modelo local y revisa data/models/llama-server.log.`);
     const data = await response.json();
     const answer = String(data?.choices?.[0]?.message?.content || data?.message?.content || "").trim();
     if (!answer) throw new Error("El modelo no devolvió una respuesta.");
@@ -209,7 +205,7 @@ export async function generateAssignmentDraft({ task, assignment, model = "qwen3
 }
 
 
-export async function chatWithLocalModel({ messages, baseUrl = "http://127.0.0.1:11435/v1" }) {
+export async function chatWithLocalModel({ messages, baseUrl = "http://127.0.0.1:11435/v1", authorization }) {
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > 16) {
     throw new Error("La conversación debe contener entre 1 y 16 mensajes.");
   }
@@ -227,7 +223,7 @@ export async function chatWithLocalModel({ messages, baseUrl = "http://127.0.0.1
   try {
     const response = await fetch(new URL("/chat/completions", baseUrl), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: authorization } : {}) },
       body: JSON.stringify({ model: "Qwen3-4B-Q4_K_M", stream: false, messages: [{ role: "system", content: system }, ...clean], temperature: 0.35, max_tokens: 2048 }),
       signal: controller.signal,
     });
