@@ -151,6 +151,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, result);
     }
 
+    if (!url.pathname.startsWith("/api/") && (req.method === "GET" || req.method === "HEAD")) {
+      return await staticFile(req, res, url.pathname);
+    }
     return reject(res, 404, "Ruta no encontrada.");
   } catch (error) {
     const status = Number(error.status) || (error.message?.includes("no responde") ? 503 : 400);
