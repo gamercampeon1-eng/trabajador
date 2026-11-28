@@ -24,6 +24,7 @@ Esta lista sirve para revisar el prototipo en un navegador sin instalar herramie
 - [ ] Marcarla como completada cambia su presentación y actualiza el contador pendiente/completada.
 - [ ] El contador usa singular y plural correctamente.
 - [ ] Quitarla la elimina.
+- [ ] «Limpiar completadas» aparece solo si hay tareas completadas y las elimina sin tocar las pendientes.
 - [ ] Recargar la página conserva las tareas en el almacenamiento local del navegador.
 
 ## Chat de demostración
