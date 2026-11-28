@@ -122,6 +122,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/llm/stop" && req.method === "POST") return send(res, 200, await modelManager.stop());
     if (url.pathname === "/api/llm/chat" && req.method === "POST") {
       const body = await readJson(req);
+      await modelManager.start();
       const result = await chatWithLocalModel({ messages: body.messages, baseUrl: modelManager.baseUrl });
       return send(res, 200, result);
     }
