@@ -1,40 +1,78 @@
 # Trabajodor
 
-Trabajodor es un espacio de trabajo web para tareas de robótica y programación educativa. Se desarrolla desde cero; no se copia código del proyecto ESLAVO anterior.
+Espacio de trabajo educativo portable para robótica, programación y ayuda con actividades de Moodle. Se desarrolla desde cero; no usa ni copia el proyecto ESLAVO anterior.
 
-## Estado actual: prototipo web
+## Estado real del proyecto
 
-La primera interfaz ya está en el repositorio. Incluye navegación, lista de tareas guardada en el almacenamiento local del navegador y un chat de demostración. La lista de tareas permanece en el mismo navegador y perfil; no se sincroniza con otros dispositivos.
+La rama `main` ya contiene una primera implementación del runtime local:
+- Servidor local HTTP/WebSocket restringido a `127.0.0.1`.
+- Gestor QEMU para una máquina Debian persistente, mostrada en la interfaz mediante noVNC.
+- Motor de IA `llama.cpp` para ejecutar Qwen3 4B Q4_K_M desde la memoria USB, sin instalar Ollama en el ordenador del aula.
+- Conector de solo lectura para actividades Moodle y generador local de borradores.
+- Preparadores de memoria USB para Windows y EducaAndOS.
+- Pruebas automáticas de API, seguridad, saneado de actividades y estado del gestor VM.
 
-**Todavía no hay** backend, inicio de sesión, ordenador remoto, ejecución de programas ni conexión a un modelo de IA. La pantalla indica explícitamente ese estado.
+**Importante:** el código y las pruebas automáticas están en el repositorio, pero todavía no se ha probado el arranque de QEMU, el escritorio Debian ni el modelo en un portátil real con EducaAndOS. No se debe considerar el ordenador Linux «instalado» hasta completar la preparación e instalación inicial indicada abajo.
 
-## Probar la interfaz
+## Preparar la memoria USB desde Windows
 
-Abre `index.html` en un navegador moderno. No necesita instalar dependencias ni ejecutar un servidor para probar la interfaz estática. También puede servirse con cualquier servidor estático.
+La memoria de 128 GB debe estar en exFAT o NTFS (no FAT32) y tener al menos 12 GB libres para el conjunto inicial.
 
-## Objetivo del proyecto
-- Acceso desde el navegador, sin instalar programas en el ordenador del usuario.
-- Herramientas orientadas a robótica y programación educativa.
-- Separación entre interfaz, API y ejecución remota.
-- Seguridad: secretos solo en variables de entorno, autenticación, límites de recursos y aislamiento de sesiones.
-- Documentación y pruebas desde el primer incremento.
+1. Descarga el repositorio completo en la memoria USB.
+2. En un PC Windows con Internet, ejecuta `PREPARAR_USB_WINDOWS.bat`.
+3. El preparador descarga y verifica Node portable para Linux, llama.cpp, Qwen3 4B Q4_K_M, QEMU-AppImage y el DVD-1 de Debian. También instala en la USB las dependencias JavaScript de noVNC y WebSocket.
+4. Deja que termine y expulsa la memoria de forma segura.
 
-## Principios
-1. No afirmar que existe un ordenador remoto hasta que haya un proveedor y un entorno desplegado y probado.
-2. No incluir claves, tokens, contraseñas ni datos personales en el repositorio.
-3. No ejecutar código arbitrario en el servidor web principal; usar entornos aislados y con límites.
-4. Priorizar una primera versión pequeña que se pueda ejecutar y verificar antes de añadir funciones.
-5. Mantener el repositorio anterior intacto, sin copiar sus archivos.
+Las descargas verifican sus sumas SHA-256/SHA-512 antes de usarse. QEMU se obtiene de un empaquetado AppImage de la comunidad, no de un binario oficial del proyecto QEMU.
 
-## Siguientes etapas
-1. Validar la interfaz y las necesidades del espacio de trabajo.
-2. Elegir un proveedor remoto y comprobar costes y límites antes de crear recursos.
-3. Diseñar autenticación y API; no guardar secretos en el navegador ni en el repositorio.
-4. Implementar un entorno aislado por usuario, con límites de recursos, cuotas, limpieza y auditoría.
-5. Conectar archivos, herramientas educativas y, si se decide, un asistente de IA.
-6. Añadir pruebas, despliegue y documentación.
+## Usarlo en el ordenador de clase (EducaAndOS)
 
-Consulta [la hoja de ruta](docs/ROADMAP.md).
+El objetivo es no necesitar Ollama, instalaciones globales ni permisos de administrador.
 
-## Seguridad
-Este repositorio es público. No publiques aquí secretos, claves API, contraseñas, archivos `.env` ni datos personales. Si necesitas privacidad, cambia la visibilidad desde Settings → General → Danger Zone → Change repository visibility.
+1. Conecta la USB.
+2. Abre una terminal en la carpeta de Trabajodor y ejecuta `bash PREPARAR_EDUCAANDOS.sh`. Este paso verifica la caché, extrae el runtime Linux en una carpeta temporal y deja los binarios listos en la USB.
+3. Ejecuta `bash INICIAR_EDUCAANDOS.sh`.
+4. Se abrirá Trabajodor en `http://127.0.0.1:4179`.
+
+El lanzador comprueba `noexec` y la ejecución real desde la USB. Si el centro bloquea la ejecución desde unidades extraíbles, Trabajodor se detiene y no intenta eludir esa política. La primera preparación puede requerir Internet si la USB no se ha preparado previamente en Windows.
+
+## Instalar el ordenador Linux virtual
+
+En Trabajodor abre **Ordenador Linux** y pulsa **Iniciar Linux**. En el primer arranque:
+1. Completa el instalador Debian desde el DVD de la USB.
+2. En la selección de software marca **XFCE** y las utilidades estándar del sistema.
+3. Instala GRUB en el disco virtual y reinicia.
+4. Cuando veas el escritorio Debian, pulsa **Ya instalé Debian** en Trabajodor.
+
+El disco `data/linux-vm/debian.qcow2` tiene 32 GB virtuales y crece según se use; no reserva 32 GB de golpe. QEMU usa KVM cuando el usuario puede acceder a `/dev/kvm`; si no, usa emulación por software (TCG), que puede resultar lenta. El perfil del aula empieza con 2 GB de RAM y 2 vCPU para dejar recursos al modelo local. El Linux invitado no tiene red por defecto.
+
+## IA local y Moodle
+
+- El modelo predeterminado es Qwen3 4B Q4_K_M en CPU, almacenado en `data/models`. No requiere Ollama ni GPU dedicada, aunque el rendimiento depende del procesador y de la RAM disponibles.
+- El chat y el ayudante inician automáticamente el motor local cuando lo necesitan.
+- Moodle se conecta mediante HTTPS y un token de servicio web. El administrador del centro debe habilitar REST y permitir las funciones de consulta necesarias.
+- Si Moodle no permite la API, puedes pegar el enunciado manualmente.
+- La primera versión importa actividades tipo Tarea; los adjuntos se identifican por nombre, pero aún no se descargan ni analizan sus contenidos.
+- El agente prepara borradores y explica los pasos. **No pulsa «Entregar», no envía actividades ni cambia calificaciones.** Revisa el resultado y realiza tú mismo la entrega.
+
+## Seguridad y privacidad
+
+- El servidor Trabajodor, VNC y llama.cpp escuchan solo en loopback.
+- La conexión VNC usa un ticket efímero; el puerto VNC no se publica en la red del aula.
+- La VM no tiene red por defecto y no monta discos ni carpetas completas del anfitrión.
+- El token Moodle solo permanece en memoria mientras Trabajodor está abierto; no se guarda en la USB.
+- No se guardan secretos ni claves en el repositorio.
+
+## Pruebas y estado de validación
+
+El workflow **Local runtime checks** valida sintaxis JavaScript/Bash y pruebas automáticas del servidor local en GitHub Actions. También analiza sintaxis del preparador PowerShell en un runner Windows. Eso no sustituye la validación física en EducaAndOS.
+
+Pendiente de validar en un equipo real:
+- Preparación Windows de una USB de 128 GB desde cero y segunda ejecución sin volver a descargar lo que ya está verificado.
+- Arranque en EducaAndOS sin privilegios de administrador.
+- Funcionamiento real de la AppImage QEMU y de llama.cpp en el equipo escolar.
+- Instalación Debian XFCE, reinicio, persistencia y apagado normal.
+- Rendimiento del escritorio con y sin KVM y velocidad del modelo Qwen3.
+- Conexión a Moodle del centro (requiere URL y token autorizados).
+
+Consulta [la hoja de ruta](docs/ROADMAP.md), [el diseño del modo USB](docs/PORTABLE_MODE.md), [la arquitectura Linux local](docs/LOCAL_LINUX_VM.md) y [el ayudante de Moodle](docs/MOODLE_AGENT.md).
