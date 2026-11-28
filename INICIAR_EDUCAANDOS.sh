@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-NODE="$ROOT/tools/node/bin/node"
+NODE="$ROOT/tools/node/node"
 URL="http://127.0.0.1:4179"
 LOG="$ROOT/data/trabajodor-local.log"
 
@@ -12,7 +12,7 @@ fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 [[ -d "$ROOT/node_modules/@novnc/novnc" ]] || fail "Falta noVNC. Ejecuta bash PREPARAR_EDUCAANDOS.sh."
 
 mkdir -p "$ROOT/data"
-export PATH="$ROOT/tools/node/bin:$PATH"
+export PATH="$ROOT/tools/node:$PATH"
 export TRABAJODOR_VM_RAM_MB="${TRABAJODOR_VM_RAM_MB:-3072}"
 export TRABAJODOR_VM_CPUS="${TRABAJODOR_VM_CPUS:-2}"
 
