@@ -6,14 +6,15 @@
 - No hay backend, autenticación, persistencia, ejecución de código ni proveedor remoto configurado.
 
 ## Etapas propuestas
-1. Validar la interfaz y las necesidades del espacio de trabajo.
-2. Elegir un proveedor de entorno remoto y comprobar sus costes, límites y requisitos antes de crear recursos.
-3. Diseñar autenticación y API; no guardar secretos en el navegador ni en el repositorio.
-4. Implementar un entorno aislado por usuario, con límites de CPU/RAM/tiempo, cuotas, limpieza y auditoría.
-5. Conectar archivos y tareas con almacenamiento seguro.
-6. Probar un modelo local de Ollama en el PC y decidir si Trabajodor lo usará mediante un puente local autenticado o si el asistente vivirá en el servidor.
-7. Añadir integración con robótica y asistente de IA solo después de definir permisos y límites.
-8. Automatizar pruebas, despliegue y documentación.
+1. Construir y verificar el modo USB local: rutas relativas, persistencia en la unidad, arranque sin red y pruebas en Windows. Consultar [el diseño del modo portable](PORTABLE_MODE.md).
+2. Validar la interfaz y las necesidades del espacio de trabajo.
+3. Elegir un proveedor de entorno remoto y comprobar sus costes, límites y requisitos antes de crear recursos.
+4. Diseñar autenticación y API; no guardar secretos en el navegador ni en el repositorio.
+5. Implementar un entorno aislado por usuario, con límites de CPU/RAM/tiempo, cuotas, limpieza y auditoría.
+6. Conectar archivos y tareas con almacenamiento seguro.
+7. Probar un modelo local de Ollama en el PC y decidir si Trabajodor lo usará mediante un puente local autenticado o si el asistente vivirá en el servidor.
+8. Añadir integración con robótica y asistente de IA solo después de definir permisos y límites.
+9. Automatizar pruebas, despliegue y documentación.
 
 ## Principios de seguridad
 - No ejecutar código arbitrario en el servidor web principal.
