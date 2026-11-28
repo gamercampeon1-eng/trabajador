@@ -163,7 +163,7 @@ export async function generateAssignmentDraft({ task, assignment, baseUrl = "htt
   const description = [assignment?.intro || "", String(task || "")]
     .map((item) => item.trim()).filter(Boolean).join("\n\nInformación adicional del estudiante:\n");
   if (description.length < 10) throw new Error("Pega el enunciado o selecciona una actividad de Moodle.");
-  if (description.length > 24000) throw new Error("El enunciado supera el límite local de 24.000 caracteres.");
+  if (description.length > 10000) throw new Error("El enunciado supera el límite local de 10.000 caracteres. Divide la actividad en partes más pequeñas.");
   const heading = assignment
     ? `Curso: ${assignment.course}\nActividad: ${assignment.name}\nFecha de entrega indicada por Moodle: ${assignment.dueDate ? new Date(assignment.dueDate * 1000).toLocaleString("es-ES") : "No indicada"}\n\n`
     : "";
@@ -178,7 +178,7 @@ export async function generateAssignmentDraft({ task, assignment, baseUrl = "htt
   ].join(" ");
   const prompt = `${heading}ENUNCIADO Y MATERIALES:\n${description}\n\nPrepara una propuesta completa y clara que pueda revisar y comprender. Resuelve los apartados en orden; cuando sea un ejercicio, muestra los pasos y el resultado.`;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 180000);
+  const timeout = setTimeout(() => controller.abort(), 300000);
   try {
     const response = await fetch(new URL("/chat/completions", baseUrl), {
       method: "POST",
@@ -188,7 +188,7 @@ export async function generateAssignmentDraft({ task, assignment, baseUrl = "htt
         stream: false,
         messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
         temperature: 0.25,
-        max_tokens: 4096,
+        max_tokens: 2048,
       }),
       signal: controller.signal,
     });
@@ -198,24 +198,27 @@ export async function generateAssignmentDraft({ task, assignment, baseUrl = "htt
     if (!answer) throw new Error("El modelo no devolvió una respuesta.");
     return { model: "Qwen3-4B-Q4_K_M", answer, done: true };
   } catch (error) {
-    if (error.name === "AbortError") throw new Error("El modelo ha tardado demasiado. Prueba otra vez o usa un modelo más pequeño.");
+    if (error.name === "AbortError") throw new Error("El modelo ha tardado más de cinco minutos. Prueba otra vez o divide la actividad en partes.");
     throw error;
   } finally { clearTimeout(timeout); }
 }
 
 
 export async function chatWithLocalModel({ messages, baseUrl = "http://127.0.0.1:11435/v1", authorization }) {
-  if (!Array.isArray(messages) || messages.length < 1 || messages.length > 16) {
-    throw new Error("La conversación debe contener entre 1 y 16 mensajes.");
+  if (!Array.isArray(messages) || messages.length < 1 || messages.length > 8) {
+    throw new Error("La conversación debe contener entre 1 y 8 mensajes recientes.");
   }
   const clean = messages.map((message) => {
     if (!message || !["user", "assistant"].includes(message.role) || typeof message.content !== "string") {
       throw new Error("Formato de conversación no válido.");
     }
     const content = message.content.trim();
-    if (!content || content.length > 6000) throw new Error("Cada mensaje debe tener texto y no superar 6.000 caracteres.");
+    if (!content || content.length > 4000) throw new Error("Cada mensaje debe tener texto y no superar 4.000 caracteres.");
     return { role: message.role, content };
   });
+  if (clean.reduce((total, item) => total + item.content.length, 0) > 8000) {
+    throw new Error("El historial supera el límite de contexto. Inicia una conversación nueva.");
+  }
   const system = "Eres el asistente de Trabajodor, un tutor educativo en español. Explica claramente, muestra los pasos de los ejercicios, no inventes fuentes ni datos y ayuda al estudiante a comprender el resultado. No afirmes que has entregado tareas ni que has accedido a Moodle si no lo has hecho.";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
@@ -223,7 +226,7 @@ export async function chatWithLocalModel({ messages, baseUrl = "http://127.0.0.1
     const response = await fetch(new URL("/chat/completions", baseUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: authorization } : {}) },
-      body: JSON.stringify({ model: "Qwen3-4B-Q4_K_M", stream: false, messages: [{ role: "system", content: system }, ...clean], temperature: 0.35, max_tokens: 2048 }),
+      body: JSON.stringify({ model: "Qwen3-4B-Q4_K_M", stream: false, messages: [{ role: "system", content: system }, ...clean], temperature: 0.35, max_tokens: 1024 }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("El motor local respondió HTTP " + response.status + ".");
