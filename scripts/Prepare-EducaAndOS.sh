@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+TOOLS="$ROOT/tools"
+DATA="$ROOT/data"
+MODEL_DIR="$DATA/models"
+TMP="$TOOLS/.prepare-tmp"
+mkdir -p "$TOOLS" "$MODEL_DIR" "$TMP"
+
+fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || fail "Falta la herramienta del sistema: $1"; }
+for tool in curl python3 tar sha256sum sha512sum find; do need "$tool"; done
+
+ARCH="$(uname -m)"
+[[ "$ARCH" == "x86_64" ]] || fail "Esta preparación automática necesita EducaAndOS de 64 bits x86_64. Arquitectura detectada: $ARCH."
+[[ -w "$ROOT" ]] || fail "No se puede escribir en la memoria USB. Comprueba que está montada con permisos de escritura."
+
+FREE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
+(( FREE_KB >= 12000000 )) || fail "Necesitas al menos 12 GB libres para preparar modelo, motor e ISO. La USB no tiene espacio suficiente."
+
+printf '\n=== TRABAJODOR · PREPARACIÓN PORTABLE PARA EDUCAANDOS ===\n'
+printf 'USB: %s\n' "$ROOT"
+printf 'Espacio libre: %s GB\n' "$((FREE_KB / 1024 / 1024))"
+
+# Node.js LTS portable, verificado con el SHA-256 oficial de nodejs.org.
+NODE_DIR="$TOOLS/node"
+if [[ ! -x "$NODE_DIR/bin/node" ]] || ! "$NODE_DIR/bin/node" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)'; then
+  printf '\n[1/4] Descargando Node.js portable y verificando SHA-256...\n'
+  rm -rf "$TMP/node" "$TMP/node.tar.xz"
+  mkdir -p "$TMP/node"
+  curl -fsSL --retry 3 https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt -o "$TMP/node-SHASUMS256.txt"
+  NODE_FILE="$(awk '/node-v24\..*-linux-x64\.tar\.xz$/ {print $2}' "$TMP/node-SHASUMS256.txt" | tail -n1 | sed 's/^\*//')"
+  [[ -n "$NODE_FILE" ]] || fail "No se encontró el paquete Linux x64 de Node 24."
+  NODE_VERSION="${NODE_FILE#node-}"
+  NODE_VERSION="${NODE_VERSION%-linux-x64.tar.xz}"
+  curl -fL --retry 3 "https://nodejs.org/dist/$NODE_VERSION/$NODE_FILE" -o "$TMP/node.tar.xz"
+  EXPECTED="$(awk -v f="$NODE_FILE" '$2==f || $2=="*"f {print $1; exit}' "$TMP/node-SHASUMS256.txt")"
+  ACTUAL="$(sha256sum "$TMP/node.tar.xz" | awk '{print $1}')"
+  [[ -n "$EXPECTED" && "$EXPECTED" == "$ACTUAL" ]] || fail "No coincide el SHA-256 de Node.js."
+  tar -xJf "$TMP/node.tar.xz" -C "$TMP/node"
+  NODE_EXTRACT="$TMP/node/$NODE_VERSION"
+  [[ -x "$NODE_EXTRACT/bin/node" ]] || NODE_EXTRACT="$(find "$TMP/node" -mindepth 2 -maxdepth 3 -type f -name node -perm -u+x -printf '%h\n' | head -n1)"
+  [[ -x "$NODE_EXTRACT/bin/node" ]] || fail "No se pudo extraer Node.js."
+  rm -rf "$NODE_DIR.new" "$NODE_DIR.old"
+  mv "$NODE_EXTRACT" "$NODE_DIR.new"
+  [[ -x "$NODE_DIR.new/bin/node" ]] || fail "El runtime portable quedó incompleto."
+  [[ ! -e "$NODE_DIR" ]] || mv "$NODE_DIR" "$NODE_DIR.old"
+  mv "$NODE_DIR.new" "$NODE_DIR"
+  rm -rf "$NODE_DIR.old"
+else
+  printf '\n[1/4] Node.js portable ya está preparado.\n'
+fi
+
+printf '\n[2/4] Instalando las dependencias de Trabajodor dentro de la USB...\n'
+export PATH="$NODE_DIR/bin:$PATH"
+"$NODE_DIR/bin/npm" install --omit=dev --no-audit --no-fund --no-progress
+
+# llama.cpp: binario CPU oficial de la última release estable; requiere un digest SHA-256 publicado por GitHub.
+LLAMA_DIR="$TOOLS/llama"
+LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -perm -u+x -print -quit 2>/dev/null || true)"
+if [[ -z "$LLAMA_BIN" ]]; then
+  printf '\n[3/4] Descargando llama.cpp CPU x64 y verificando el digest publicado...\n'
+  rm -rf "$TMP/llama" "$TMP/llama.tar.gz"
+  mkdir -p "$TMP/llama" "$LLAMA_DIR"
+  python3 - "$TMP/llama-meta.txt" <<'PY'
+import json, re, sys, urllib.request
+req = urllib.request.Request(
+    "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest",
+    headers={"Accept":"application/vnd.github+json","User-Agent":"Trabajodor-USB"},
+)
+with urllib.request.urlopen(req, timeout=30) as response:
+    release = json.load(response)
+assets = release.get("assets", [])
+asset = next((a for a in assets if re.search(r"bin-ubuntu-x64\.tar\.gz$", a.get("name", ""))), None)
+if not asset:
+    raise SystemExit("No aparece el paquete CPU Ubuntu x64 en la última release estable de llama.cpp.")
+digest = asset.get("digest") or ""
+if not digest.startswith("sha256:"):
+    raise SystemExit("GitHub no publicó un digest SHA-256 para el paquete. Se cancela la descarga por seguridad.")
+with open(sys.argv[1], "w", encoding="utf-8") as file:
+    file.write(asset["name"] + "\n" + asset["browser_download_url"] + "\n" + digest.split(":",1)[1] + "\n")
+PY
+  LLAMA_FILE="$(sed -n '1p' "$TMP/llama-meta.txt")"
+  LLAMA_URL="$(sed -n '2p' "$TMP/llama-meta.txt")"
+  LLAMA_SHA="$(sed -n '3p' "$TMP/llama-meta.txt")"
+  curl -fL --retry 3 "$LLAMA_URL" -o "$TMP/llama.tar.gz"
+  ACTUAL="$(sha256sum "$TMP/llama.tar.gz" | awk '{print $1}')"
+  [[ "$ACTUAL" == "$LLAMA_SHA" ]] || fail "El SHA-256 de llama.cpp no coincide con GitHub."
+  tar -xzf "$TMP/llama.tar.gz" -C "$LLAMA_DIR"
+  LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -perm -u+x -print -quit)"
+  [[ -n "$LLAMA_BIN" ]] || fail "El paquete verificado no contiene llama-server."
+else
+  printf '\n[3/4] llama.cpp portable ya está preparado.\n'
+fi
+
+# Qwen3 4B Q4_K_M: archivo único de 2,5 GB, con SHA-256 publicado por el repositorio oficial Qwen.
+MODEL="$MODEL_DIR/Qwen3-4B-Q4_K_M.gguf"
+if [[ ! -f "$MODEL" ]] || [[ "$(sha256sum "$MODEL" | awk '{print $1}')" != "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" ]]; then
+  printf '\n[4/4] Descargando Qwen3 4B Q4_K_M (aprox. 2,5 GB) y verificando SHA-256...\n'
+  rm -f "$MODEL.part"
+  curl -fL --retry 5 --retry-delay 2 "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf" -o "$MODEL.part"
+  ACTUAL="$(sha256sum "$MODEL.part" | awk '{print $1}')"
+  [[ "$ACTUAL" == "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" ]] || fail "El SHA-256 del modelo Qwen3 no coincide. Se conserva el modelo anterior si existía."
+  mv "$MODEL.part" "$MODEL"
+else
+  printf '\n[4/4] El modelo Qwen3 4B ya está verificado en la USB.\n'
+fi
+
+# QEMU: preferimos los binarios oficiales de la distro; si no existen, el usuario puede aportar la AppImage portable.
+QEMU_BIN="$(command -v qemu-system-x86_64 || true)"
+QEMU_IMG="$(command -v qemu-img || true)"
+if [[ -n "$QEMU_BIN" && -n "$QEMU_IMG" ]]; then
+  mkdir -p "$TOOLS/qemu"
+  cat > "$TOOLS/qemu/qemu-system-x86_64" <<EOF
+#!/bin/sh
+exec "$QEMU_BIN" "\$@"
+EOF
+  cat > "$TOOLS/qemu/qemu-img" <<EOF
+#!/bin/sh
+exec "$QEMU_IMG" "\$@"
+EOF
+  chmod +x "$TOOLS/qemu/qemu-system-x86_64" "$TOOLS/qemu/qemu-img"
+  printf '\nQEMU del sistema detectado y enlazado desde la USB.\n'
+else
+  printf '\nATENCIÓN: no encuentro QEMU instalado en EducaAndOS. No se instala nada con permisos de administrador.\n'
+  printf 'Coloca una distribución portable de QEMU en tools/qemu y crea los wrappers indicados en docs/LOCAL_LINUX_VM.md.\n'
+fi
+
+"$LLAMA_BIN" --version >/dev/null 2>&1 || fail "El binario llama-server no arranca en este sistema. Revisa compatibilidad de CPU o bibliotecas."
+printf '\nPREPARACIÓN COMPLETADA.\n'
+printf 'IA portable: Qwen3 4B Q4_K_M (2,5 GB).\n'
+printf 'No hace falta Ollama ni instalar programas globales.\n'
+printf 'Inicia Trabajodor con: bash INICIAR_EDUCAANDOS.sh\n'
+printf 'Los modelos y datos se quedan en la carpeta data/ de la memoria USB.\n'
+
+rm -rf "$TMP"
