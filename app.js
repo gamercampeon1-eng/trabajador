@@ -51,7 +51,7 @@ document.querySelectorAll("[data-view]").forEach((button) => {
       byId("task-panel").scrollIntoView({ behavior: "smooth", block: "center" });
       byId("add-task").focus({ preventScroll: true });
     } else if (view === "computer") refreshVmStatus();
-    else if (view === "moodle") { refreshOllamaStatus(); refreshMoodleStatus(); }
+    else if (view === "moodle") { refreshLocalModelStatus(); refreshMoodleStatus(); }
     else if (unavailableViews[view]) openStatusDialog(unavailableViews[view].title, unavailableViews[view].body);
   });
 });
@@ -160,14 +160,39 @@ byId("task-form").addEventListener("submit", (event) => {
   input.focus();
 });
 
-byId("chat-form").addEventListener("submit", (event) => {
+const chatHistory = [];
+byId("chat-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const input = byId("chat-input");
-  const text = input.value.trim();
-  if (!text) return;
-  addMessage(text, "user-message");
-  addMessage("Este chat aún es una demostración y no está conectado a una IA. Tu mensaje no se ha enviado a ningún servidor.", "assistant-message");
+  const message = input.value.trim();
+  if (!message) return;
+  addMessage(message, "user-message");
   input.value = "";
+  input.disabled = true;
+  const submit = byId("chat-form").querySelector("button");
+  submit.disabled = true;
+  const thinking = document.createElement("div");
+  thinking.className = "message assistant-message";
+  thinking.textContent = "La IA local está pensando…";
+  byId("chat-log").append(thinking);
+  chatHistory.push({ role: "user", content: message });
+  try {
+    const result = await apiRequest("/api/llm/chat", {
+      method: "POST",
+      body: JSON.stringify({ messages: chatHistory.slice(-12) })
+    });
+    chatHistory.push({ role: "assistant", content: result.answer });
+    thinking.textContent = result.answer;
+    setStatus("llm-status", "IA local activa · " + result.model, "good");
+  } catch (error) {
+    thinking.textContent = "No se pudo conectar con la IA portable: " + error.message;
+    chatHistory.pop();
+  } finally {
+    input.disabled = false;
+    submit.disabled = false;
+    input.focus();
+    byId("chat-log").scrollTop = byId("chat-log").scrollHeight;
+  }
 });
 
 
@@ -275,25 +300,42 @@ byId("vm-installed").addEventListener("click", async () => {
   catch (error) { byId("vm-help").textContent = error.message; }
 });
 
-async function refreshOllamaStatus() {
+async function refreshLocalModelStatus() {
   try {
-    const result = await apiRequest("/api/ollama/status");
-    if (!result.available) {
-      setStatus("ollama-status", "Ollama desconectado", "bad");
-      byId("moodle-message").textContent = result.reason;
-      return;
-    }
-    const model = byId("agent-model").value.trim();
-    const found = result.models.some((name) => name === model || name.startsWith(model + ":"));
-    setStatus("ollama-status", found ? "IA local preparada" : "Modelo no instalado", found ? "good" : "warning");
-    byId("moodle-message").textContent = found
-      ? "Ollama está listo. Modelo disponible: " + model + "."
-      : "Ollama está activo, pero no encuentro " + model + ". Modelos instalados: " + (result.models.join(", ") || "ninguno") + ".";
+    const status = await apiRequest("/api/llm/status");
+    setStatus("llm-status",
+      status.running ? "IA encendida · Qwen3 4B" : status.available ? "IA lista · se enciende al usarla" : "IA portable no preparada",
+      status.running ? "good" : status.available ? "warning" : "bad");
+    byId("llm-start").disabled = !status.available || status.running;
+    byId("llm-stop").disabled = !status.running;
+    if (!status.available) byId("moodle-message").textContent = status.reason || "Ejecuta PREPARAR_EDUCAANDOS.sh desde el USB.";
+    else if (!status.running) byId("moodle-message").textContent = "Qwen3 4B está en la USB. Trabajodor lo iniciará automáticamente cuando lo uses.";
   } catch (error) {
-    setStatus("ollama-status", "Servicio local no iniciado", "bad");
+    setStatus("llm-status", "Servicio local no iniciado", "bad");
+    byId("llm-start").disabled = true;
+    byId("llm-stop").disabled = true;
     byId("moodle-message").textContent = error.message;
   }
 }
+
+byId("llm-start").addEventListener("click", async () => {
+  byId("llm-start").disabled = true;
+  setStatus("llm-status", "Encendiendo Qwen3 4B…", "warning");
+  byId("moodle-message").textContent = "Cargando el modelo desde la memoria USB. La primera vez puede tardar un poco.";
+  try {
+    await apiRequest("/api/llm/start", { method: "POST", body: "{}" });
+    await refreshLocalModelStatus();
+  } catch (error) {
+    byId("moodle-message").textContent = error.message;
+    setStatus("llm-status", "No se pudo iniciar", "bad");
+    byId("llm-start").disabled = false;
+  }
+});
+byId("llm-stop").addEventListener("click", async () => {
+  byId("llm-stop").disabled = true;
+  try { await apiRequest("/api/llm/stop", { method: "POST", body: "{}" }); await refreshLocalModelStatus(); }
+  catch (error) { byId("moodle-message").textContent = error.message; }
+});
 
 async function refreshMoodleStatus() {
   try {
@@ -387,13 +429,13 @@ byId("agent-generate").addEventListener("click", async () => {
     byId("agent-output").textContent = lastDraft;
     byId("agent-copy").disabled = false;
     byId("agent-download").disabled = false;
-    setStatus("ollama-status", "Borrador generado · " + result.model, "good");
+    setStatus("llm-status", "Borrador generado · " + result.model, "good");
   } catch (error) {
     lastDraft = "";
     byId("agent-output").textContent = "No se pudo generar el trabajo.\n\n" + error.message;
     byId("agent-copy").disabled = true;
     byId("agent-download").disabled = true;
-    await refreshOllamaStatus();
+    await refreshLocalModelStatus();
   } finally { byId("agent-generate").disabled = false; }
 });
 
@@ -412,9 +454,10 @@ byId("agent-download").addEventListener("click", () => {
   anchor.click();
   URL.revokeObjectURL(url);
 });
-byId("agent-model").addEventListener("change", refreshOllamaStatus);
+byId("agent-model").addEventListener("change", refreshLocalModelStatus);
 
 refreshVmStatus();
+refreshLocalModelStatus();
 
 function addMessage(text, className) {
   const message = document.createElement("div");
