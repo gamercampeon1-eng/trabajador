@@ -46,9 +46,8 @@ function flattenAssignments(payload) {
         name: String(assignment.name || "Actividad"),
         intro: stripHtml(String(assignment.intro || "")),
         dueDate: Number(assignment.duedate || 0),
-        url: typeof assignment.nosubmissions === "boolean" ? null : null,
         attachments: Array.isArray(assignment.introattachments)
-          ? assignment.introattachments.map((item) => ({ name: String(item.filename || "Adjunto"), url: String(item.fileurl || "") }))
+          ? assignment.introattachments.map((item) => ({ name: String(item.filename || "Adjunto") }))
           : [],
       });
     }
