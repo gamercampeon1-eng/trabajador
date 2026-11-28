@@ -39,7 +39,7 @@ if [[ ! -x "$NODE_DIR/bin/node" ]] || ! "$NODE_DIR/bin/node" -e 'process.exit(Nu
   ACTUAL="$(sha256sum "$TMP/node.tar.xz" | awk '{print $1}')"
   [[ -n "$EXPECTED" && "$EXPECTED" == "$ACTUAL" ]] || fail "No coincide el SHA-256 de Node.js."
   tar -xJf "$TMP/node.tar.xz" -C "$TMP/node"
-  NODE_EXTRACT="$TMP/node/$NODE_VERSION"
+  NODE_EXTRACT="$TMP/node/node-$NODE_VERSION-linux-x64"
   [[ -x "$NODE_EXTRACT/bin/node" ]] || NODE_EXTRACT="$(find "$TMP/node" -mindepth 2 -maxdepth 3 -type f -name node -perm -u+x -printf '%h\n' | head -n1)"
   [[ -x "$NODE_EXTRACT/bin/node" ]] || fail "No se pudo extraer Node.js."
   rm -rf "$NODE_DIR.new" "$NODE_DIR.old"
@@ -107,11 +107,11 @@ else
   printf '\n[4/4] El modelo Qwen3 4B ya está verificado en la USB.\n'
 fi
 
-# QEMU: preferimos los binarios oficiales de la distro; si no existen, el usuario puede aportar la AppImage portable.
+# QEMU: preferimos los binarios del sistema; si faltan, se prepara una AppImage portable verificada por digest de GitHub.
 QEMU_BIN="$(command -v qemu-system-x86_64 || true)"
 QEMU_IMG="$(command -v qemu-img || true)"
+mkdir -p "$TOOLS/qemu"
 if [[ -n "$QEMU_BIN" && -n "$QEMU_IMG" ]]; then
-  mkdir -p "$TOOLS/qemu"
   cat > "$TOOLS/qemu/qemu-system-x86_64" <<EOF
 #!/bin/sh
 exec "$QEMU_BIN" "\$@"
@@ -123,8 +123,48 @@ EOF
   chmod +x "$TOOLS/qemu/qemu-system-x86_64" "$TOOLS/qemu/qemu-img"
   printf '\nQEMU del sistema detectado y enlazado desde la USB.\n'
 else
-  printf '\nATENCIÓN: no encuentro QEMU instalado en EducaAndOS. No se instala nada con permisos de administrador.\n'
-  printf 'Coloca una distribución portable de QEMU en tools/qemu y crea los wrappers indicados en docs/LOCAL_LINUX_VM.md.\n'
+  printf '\nNo hay QEMU del sistema. Descargando QEMU-AppImage portable (sin instalación global)...\n'
+  python3 - "$TMP/qemu-meta.txt" <<'PY'
+import json, re, sys, urllib.request
+req = urllib.request.Request(
+    "https://api.github.com/repos/pkgforge-dev/QEMU-AppImage/releases/latest",
+    headers={"Accept":"application/vnd.github+json","User-Agent":"Trabajodor-USB"},
+)
+with urllib.request.urlopen(req, timeout=30) as response:
+    release = json.load(response)
+assets = release.get("assets", [])
+candidates = [a for a in assets if a.get("name","").lower().endswith(".appimage") and re.search(r"x86[_-]64|amd64", a.get("name",""), re.I)]
+if not candidates:
+    candidates = [a for a in assets if a.get("name","").lower().endswith(".appimage")]
+if len(candidates) != 1:
+    raise SystemExit("No se pudo identificar una AppImage x86_64 única de QEMU.")
+asset = candidates[0]
+digest = asset.get("digest") or ""
+if not digest.startswith("sha256:"):
+    raise SystemExit("GitHub no publicó digest SHA-256 para QEMU-AppImage; se cancela la descarga.")
+with open(sys.argv[1], "w", encoding="utf-8") as file:
+    file.write(asset["name"] + "\n" + asset["browser_download_url"] + "\n" + digest.split(":",1)[1] + "\n")
+PY
+  QEMU_URL="$(sed -n '2p' "$TMP/qemu-meta.txt")"
+  QEMU_SHA="$(sed -n '3p' "$TMP/qemu-meta.txt")"
+  QEMU_APP="$TOOLS/qemu/QEMU-x86_64.AppImage"
+  curl -fL --retry 3 "$QEMU_URL" -o "$QEMU_APP.part"
+  ACTUAL="$(sha256sum "$QEMU_APP.part" | awk '{print $1}')"
+  [[ "$ACTUAL" == "$QEMU_SHA" ]] || fail "El SHA-256 de QEMU-AppImage no coincide con GitHub."
+  mv "$QEMU_APP.part" "$QEMU_APP"
+  chmod +x "$QEMU_APP"
+  cat > "$TOOLS/qemu/qemu-system-x86_64" <<'EOF'
+#!/bin/sh
+DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+exec "$DIR/QEMU-x86_64.AppImage" qemu-system-x86_64 "$@"
+EOF
+  cat > "$TOOLS/qemu/qemu-img" <<'EOF'
+#!/bin/sh
+DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+exec "$DIR/QEMU-x86_64.AppImage" qemu-img "$@"
+EOF
+  chmod +x "$TOOLS/qemu/qemu-system-x86_64" "$TOOLS/qemu/qemu-img"
+  printf 'QEMU portable preparado. El empaquetado AppImage procede de un proyecto comunitario.\n'
 fi
 
 "$LLAMA_BIN" --version >/dev/null 2>&1 || fail "El binario llama-server no arranca en este sistema. Revisa compatibilidad de CPU o bibliotecas."
