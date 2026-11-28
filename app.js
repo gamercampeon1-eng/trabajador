@@ -179,10 +179,10 @@ byId("chat-form").addEventListener("submit", async (event) => {
   try {
     const result = await apiRequest("/api/llm/chat", {
       method: "POST",
-      body: JSON.stringify({ messages: chatHistory.slice(-12) })
+      body: JSON.stringify({ messages: chatHistory.slice(-8) })
     });
     chatHistory.push({ role: "assistant", content: result.answer });
-    if (chatHistory.length > 12) chatHistory.splice(0, chatHistory.length - 12);
+    if (chatHistory.length > 8) chatHistory.splice(0, chatHistory.length - 8);
     thinking.textContent = result.answer;
     setStatus("llm-status", "IA local activa · " + result.model, "good");
   } catch (error) {
