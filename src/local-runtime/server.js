@@ -270,7 +270,8 @@ server.listen(PORT, HOST, () => {
 
 async function shutdown() {
   clearInterval(purge);
-  await vm.stop().catch(() => {});
+  const vmResult = await vm.stop().catch(() => null);
+  if (vmResult?.stopping) await vm.forceStop().catch(() => {});
   await modelManager.stop().catch(() => {});
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 25000).unref();
