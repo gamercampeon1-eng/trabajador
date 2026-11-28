@@ -1,82 +1,63 @@
-# Ordenador Linux virtual local
+# Ordenador Linux y modelo local en memoria USB
 
-## Decisión técnica
+## Objetivo del modo de aula
 
-La vía principal para disponer de un Linux real, con escritorio gráfico y persistencia, es **QEMU en Windows + Debian con XFCE + noVNC**. QEMU ejecuta la máquina virtual en el propio PC; noVNC presenta su pantalla en una pestaña del navegador. La conexión se mantiene en loopback: solo el PC que ejecuta Trabajodor puede acceder por defecto.
+Trabajodor está preparado para el escenario principal de un portátil de aula con EducaAndOS x86_64, sin Ollama y sin permisos de administrador. Los binarios, el modelo, la ISO y los proyectos viven dentro de la memoria USB de 128 GB.
 
-No se usará v86 como motor principal del ordenador de escritorio. v86 resulta útil para demostraciones x86 ligeras en el navegador, pero el objetivo aquí es una máquina Linux persistente con un escritorio real. Tampoco se confundirá el ejecutor Docker de scripts con una VM.
+## Preparación
 
-## Topología
+1. Formatea la USB como exFAT, NTFS o ext4. FAT32 no sirve: no admite archivos individuales de más de 4 GB. Se necesitan al menos 12 GB libres para los componentes iniciales; el disco virtual puede crecer según el uso.
+2. En un equipo con Internet, conecta la USB y ejecuta `bash PREPARAR_EDUCAANDOS.sh`. Descarga Node.js LTS, dependencias locales, el motor CPU de llama.cpp, Qwen3 4B GGUF, QEMU portable si el sistema no tiene QEMU, y el DVD-1 de Debian.
+3. Los archivos descargados se verifican con SHA-256 o SHA-512 antes de usarse. El paquete QEMU-AppImage es un empaquetado comunitario, no una publicación oficial del proyecto QEMU.
+4. En clase ejecuta `bash INICIAR_EDUCAANDOS.sh`. Se abre Trabajodor en `http://127.0.0.1:4179`.
 
-```
-Trabajodor (navegador)
-       | HTTP + WebSocket, solo 127.0.0.1
-       v
-Lanzador/servicio local de Trabajodor
-       | supervisa inicio, estado, apagado y puertos
-       +------ QEMU (VM Linux, disco qcow2 persistente)
-       |             |
-       |             +--- VNC, enlazado a loopback
-       |
-       +------ proxy WebSocket local (websockify)
-                     |
-                     +--- noVNC en la interfaz web
-```
+No hace falta Ollama. La IA funciona desde la USB con llama.cpp y Qwen3 4B en formato Q4_K_M (aproximadamente 2,5 GB). El modelo se inicia automáticamente cuando se utiliza el chat o el ayudante de Moodle. Se ejecuta en CPU para mantener compatibilidad con los ordenadores escolares; no se presupone que tengan GPU dedicada.
 
-## Perfil inicial recomendado
+## Máquina virtual Linux real
 
-- Invitado: Debian estable con escritorio XFCE, por ser más ligero que GNOME/KDE y adecuado para tareas educativas.
-- CPU: 2 núcleos virtuales por defecto; permitir 4 si el anfitrión tiene recursos libres.
-- RAM: 3 GB por defecto; opción de 4 GB si el PC anfitrión tiene al menos 16 GB.
-- Disco: imagen qcow2 dinámica de 24 GB, almacenada en `data/linux-vm/` y creciendo según necesidad.
-- Red: desactivada por defecto. Añadir modo NAT opcional y explícito si el usuario necesita instalar paquetes; nunca red en puente por defecto.
-- Compartición: solo carpeta de proyectos dedicada, nunca todo el disco del anfitrión.
-- Persistencia: disco virtual y configuración en la carpeta de datos portable.
+- Hipervisor: QEMU.
+- Sistema invitado: Debian estable x86_64, instalado desde DVD-1.
+- Escritorio: durante la instalación selecciona XFCE y las utilidades estándar del sistema.
+- Disco: `data/linux-vm/debian.qcow2`, formato qcow2 de 32 GB virtuales y crecimiento dinámico.
+- Memoria/CPU: perfil adaptado al host, configurable mediante `TRABAJODOR_VM_RAM_MB` y `TRABAJODOR_VM_CPUS`.
+- Aceleración: KVM cuando el usuario puede abrir `/dev/kvm`; si no, QEMU usa TCG por software. TCG puede ser demasiado lento para trabajar con escritorio en algunos equipos.
+- Pantalla: VNC local dentro de QEMU, mostrado en Trabajodor mediante noVNC y un WebSocket con ticket efímero.
 
-Estos valores son un perfil inicial configurable, no una prueba de rendimiento ni una garantía para cualquier PC.
+En el instalador de Debian puedes seleccionar el entorno XFCE. Como se usa el DVD-1, la instalación no tiene que depender de una descarga de paquetes desde Internet. Al acabar, deja que la máquina reinicie desde el disco y pulsa «Ya instalé Debian» cuando veas el escritorio.
 
-## Aceleración y compatibilidad Windows
+## Recursos y compatibilidad
 
-QEMU puede usar WHPX para aceleración por hardware en Windows. Requiere que esté habilitada la característica Windows Hypervisor Platform y que la virtualización de CPU esté disponible. Si WHPX no está disponible, el lanzador debe informar claramente de ello. El modo de emulación por software puede ser mucho más lento y no debe presentarse como equivalente.
+- El modelo Qwen3 4B Q4_K_M ocupa unos 2,5 GB en disco; además necesita RAM para contexto e inferencia.
+- La VM reserva inicialmente alrededor de 3 GB de RAM y 2 vCPU en el lanzador de EducaAndOS. El servicio local y la IA comparten la memoria del portátil.
+- Si no hay KVM accesible, el escritorio emulado puede responder lentamente.
+- Una memoria USB lenta perjudica el arranque y el guardado. Un SSD externo USB 3.x es preferible.
+- El modo portable necesita que EducaAndOS permita ejecutar programas desde la USB. Si el montaje tiene `noexec` o las políticas del centro bloquean binarios, Trabajodor lo indicará y no intentará saltarse esa protección.
+- No se cambia el sistema anfitrión, no se usa `sudo` y no se modifica la configuración de red de EducaAndOS.
 
-No se habilitarán características de Windows, no se pedirán permisos de administrador y no se cambiará la BIOS automáticamente. La app solo detectará requisitos y mostrará instrucciones.
+## Seguridad local
 
-## Seguridad obligatoria
+- El servidor Trabajodor y sus endpoints solo escuchan en `127.0.0.1`, no en la red del aula.
+- VNC y llama.cpp escuchan únicamente en loopback.
+- El WebSocket de la pantalla usa un ticket aleatorio, de un solo uso y con caducidad breve.
+- La VM no se ejecuta en modo `--privileged`; no se monta el disco del anfitrión ni carpetas personales del sistema.
+- La contraseña del usuario Debian se crea dentro del instalador y no se almacena en Trabajodor.
+- Las sesiones Moodle se desconectan al cerrar Trabajodor y el token no se guarda en la USB.
 
-- El panel web local, el servidor HTTP, el VNC y el proxy WebSocket solo escuchan en `127.0.0.1`; nunca en `0.0.0.0`.
-- El puerto VNC no se expone directamente al navegador ni a la red local.
-- El servicio local valida el origen, limita tamaño de mensajes y usa token efímero para la sesión WebSocket.
-- No exponer QEMU monitor/QMP por TCP. Si se necesita control, usar un socket local protegido y gestionado por el lanzador.
-- No montar carpetas del sistema, perfiles de navegador, claves, credenciales ni el disco C completo.
-- No usar modo privilegiado, no elevar procesos y no ejecutar scripts recibidos por la API en el host.
-- El apagado normal solicita al invitado cerrar; la terminación forzada queda como último recurso y se advierte que puede perder datos.
-- Se debe comprobar que la imagen del sistema invitado y sus descargas tienen licencias y sumas de verificación publicadas.
+## Ayudante de Moodle
 
-## Experiencia en Trabajodor
+- Necesita que el centro permita los servicios web REST de Moodle y habilite `core_webservice_get_site_info` y `mod_assign_get_assignments`.
+- Se conecta con la URL HTTPS del sitio y un token de servicio web que proporciona Moodle/administración del centro.
+- Lee las actividades tipo tarea disponibles y utiliza el enunciado para preparar un borrador local.
+- Si el servicio no está habilitado, puedes pegar manualmente el enunciado.
+- No accede a todas las actividades de Moodle ni descarga aún todos los formatos de adjuntos.
+- No pulsa «Entregar», no envía respuestas ni cambia calificaciones. Revisa y comprende el borrador y realiza tú mismo la entrega.
 
-La pantalla de Ordenador virtual debe mostrar:
-- Estado real: no instalado, listo, iniciando, ejecutándose, detenido o error.
-- Acciones: Preparar entorno, Iniciar, Abrir escritorio, Apagar y Reiniciar.
-- Recursos asignados y espacio libre del disco virtual.
-- Avisos de aceleración, almacenamiento insuficiente y apagado inesperado.
-- Una terminal/visor gráfico integrado mediante noVNC y botón de pantalla completa.
+## Comprobaciones antes de llamarlo listo
 
-No mostrar estado «Conectado» hasta completar una comprobación real del proceso QEMU, del WebSocket y de la pantalla.
-
-## Portabilidad USB
-
-La carpeta USB puede contener los binarios portables de QEMU, el cliente noVNC, el proxy local, el lanzador y el disco virtual. El disco virtual puede ocupar varios GB y necesita espacio libre real. Una memoria USB lenta empeorará el arranque y el rendimiento; se recomienda SSD externo o USB 3.x de alta velocidad para la VM.
-
-El modo portable no garantiza que funcione en todos los ordenadores: algunos equipos bloquean ejecutables desde USB, tienen virtualización deshabilitada o carecen de WHPX. En esos casos se ofrecerá el modo web estático, sin fingir que el Linux está activo.
-
-## Fases de implementación y aceptación
-
-1. Detector local de arquitectura, virtualización disponible, WHPX y espacio libre.
-2. Lanzador con arranque/parada segura de QEMU, puerto local efímero y logs sin secretos.
-3. Integración de noVNC + proxy WebSocket local con validación de origen y token efímero.
-4. Asistente de preparación que descarga una imagen Linux verificada solo con consentimiento y comprueba su checksum.
-5. Crear disco persistente qcow2, arrancar Debian XFCE y verificar escritorio, teclado, ratón, reinicio y persistencia.
-6. Compartir solo carpeta de proyectos, con límites y documentación.
-7. Empaquetar para USB y probar en un Windows limpio con y sin WHPX.
-
-No se declarará completado hasta probar un arranque real de QEMU con escritorio Linux, persistencia tras reiniciar y ausencia de puertos accesibles desde la LAN.
+- Preparación desde cero en una USB real de 128 GB con filesystem exFAT/NTFS/ext4.
+- Arranque real en EducaAndOS x86_64 sin permisos de administrador.
+- Prueba de inicio de Qwen3 local, chat y generación de un borrador sin Ollama.
+- Instalación real de Debian XFCE desde el DVD-1.
+- Reinicio de la VM, persistencia de archivos y apagado normal.
+- Pruebas con KVM disponible y no disponible, así como con USB `noexec`.
+- Verificación de que ningún puerto de VNC/llama.cpp/Trabajodor escucha en la LAN.
