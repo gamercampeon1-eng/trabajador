@@ -28,3 +28,22 @@ jobs:
           bash -n INICIAR_EDUCAANDOS.sh
       - name: Unit and local API tests
         run: npm test
+
+  windows-preloader:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell preloader without executing downloads
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path 'PREPARAR_USB_WINDOWS.ps1'),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List
+            exit 1
+          }
