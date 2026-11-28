@@ -30,6 +30,12 @@ test("local server serves app and noVNC, and rejects unauthorised actions", asyn
     assert.match(home.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
     cookie = (home.headers.get("set-cookie") || "").split(";")[0];
     assert.match(cookie, /^trabajodor_local=/);
+
+    const privateReadDenied = await fetch(origin + "/api/moodle/status");
+    assert.equal(privateReadDenied.status, 403);
+    const privateReadAllowed = await fetch(origin + "/api/moodle/status", { headers: { Cookie: cookie } });
+    assert.equal(privateReadAllowed.status, 200);
+
     const novnc = await fetch(origin + "/vendor/novnc/core/rfb.js");
     assert.equal(novnc.status, 200);
     assert.match(novnc.headers.get("content-type") || "", /javascript/);
