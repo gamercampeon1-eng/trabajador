@@ -34,7 +34,24 @@ export class LocalModelManager {
       path.join(this.rootDir, "tools", name),
     ].filter(Boolean);
     for (const candidate of candidates) if (await readable(candidate)) return candidate;
-    return null;
+    const searchRoot = path.join(this.rootDir, "tools", "llama");
+    const walk = async (dir, depth = 0) => {
+      if (depth > 4) return null;
+      let entries = [];
+      try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return null; }
+      for (const entry of entries) {
+        const candidate = path.join(dir, entry.name);
+        if (entry.isFile() && entry.name === name && await readable(candidate)) return candidate;
+      }
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          const result = await walk(path.join(dir, entry.name), depth + 1);
+          if (result) return result;
+        }
+      }
+      return null;
+    };
+    return walk(searchRoot);
   }
 
   async status() {
@@ -44,7 +61,7 @@ export class LocalModelManager {
     const stat = model ? await fs.stat(this.modelPath).catch(() => null) : null;
     return {
       engine: "llama.cpp",
-      running,
+      running: Boolean(this.process && this.process.exitCode === null && !this.process.killed) || await this.health(),
       available: Boolean(binary && model),
       binaryAvailable: Boolean(binary),
       modelAvailable: model,
