@@ -75,6 +75,15 @@ export class VmManager {
     return { qemuPath, qemuImgPath, qemuImgAvailable };
   }
 
+  async hasKvm() {
+    if (process.platform !== "linux") return false;
+    try {
+      const handle = await fs.open("/dev/kvm", "r+");
+      await handle.close();
+      return true;
+    } catch { return false; }
+  }
+
   async status() {
     const bins = await this.resolveBinaries();
     const state = await this.loadState();
@@ -94,10 +103,12 @@ export class VmManager {
       installed: state.installed,
       running,
       vncReady: running && this.vncPort ? await portIsOpen(this.vncPort) : false,
-      acceleration: this.env.TRABAJODOR_VM_ACCEL || (process.platform === "win32" ? "whpx" : process.platform === "darwin" ? "hvf" : "kvm"),
-      reason: !bins.qemuPath ? "No encuentro QEMU. Coloca sus binarios en tools/qemu o configura TRABAJODOR_QEMU_BIN."
+      memoryMb: Math.min(8192, Math.max(2048, Number(this.env.TRABAJODOR_VM_RAM_MB) || Math.min(4096, Math.floor(os.totalmem() / 1024 ** 3 * 256) * 1024))),
+      cpus: Math.min(6, Math.max(2, Number(this.env.TRABAJODOR_VM_CPUS) || Math.max(2, Math.min(4, os.cpus().length - 1)))),
+      acceleration: this.env.TRABAJODOR_VM_ACCEL || (process.platform === "win32" ? "whpx" : process.platform === "darwin" ? "hvf" : (await this.hasKvm() ? "kvm" : "tcg")),
+      reason: !bins.qemuPath ? "No encuentro QEMU. Ejecuta PREPARAR_EDUCAANDOS.sh para preparar el motor portable."
         : !bins.qemuImgAvailable ? "No encuentro qemu-img junto a QEMU."
-        : !isoExists && !state.installed ? "Falta la imagen de instalación de Debian. Ejecuta PREPARAR_LINUX.bat."
+        : !isoExists && !state.installed ? "Falta la imagen de instalación de Debian. Ejecuta PREPARAR_EDUCAANDOS.sh desde el USB."
         : this.lastError || (this.lastExit !== null && !running ? `QEMU se cerró con código ${this.lastExit}.` : null),
     };
   }
@@ -134,14 +145,14 @@ export class VmManager {
     if (!state.installed && !(await exists(this.isoPath))) throw new Error("Falta debian-netinst.iso. Ejecuta PREPARAR_LINUX.bat.");
     const port = await freePort();
     const display = port - 5900;
-    const accel = this.env.TRABAJODOR_VM_ACCEL || (process.platform === "win32" ? "whpx" : process.platform === "darwin" ? "hvf" : (await exists("/dev/kvm") ? "kvm" : "tcg"));
-    const memoryMb = Math.min(8192, Math.max(2048, Number(this.env.TRABAJODOR_VM_RAM_MB) || 4096));
-    const cpus = Math.min(6, Math.max(2, Number(this.env.TRABAJODOR_VM_CPUS) || 4));
+    const accel = this.env.TRABAJODOR_VM_ACCEL || (process.platform === "win32" ? "whpx" : process.platform === "darwin" ? "hvf" : (await this.hasKvm() ? "kvm" : "tcg"));
+    const memoryMb = Math.min(8192, Math.max(2048, Number(this.env.TRABAJODOR_VM_RAM_MB) || Math.min(4096, Math.floor(os.totalmem() / 1024 ** 3 * 256) * 1024)));
+    const cpus = Math.min(6, Math.max(2, Number(this.env.TRABAJODOR_VM_CPUS) || Math.max(2, Math.min(4, os.cpus().length - 1))));
     const args = [
       "-name", "Trabajodor-Linux",
       "-machine", "q35",
       "-accel", accel,
-      "-cpu", "max",
+      "-cpu", accel === "kvm" ? "host" : "max",
       "-smp", String(cpus),
       "-m", String(memoryMb),
       "-drive", `file=${this.diskPath},if=virtio,format=qcow2`,
