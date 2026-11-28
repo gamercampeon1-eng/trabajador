@@ -63,10 +63,11 @@ export class VmManager {
       path.join(this.rootDir, "tools", exe),
       win ? "C:\\Program Files\\qemu\\qemu-system-x86_64.exe" : "/usr/bin/qemu-system-x86_64",
       win ? "C:\\Program Files\\QEMU\\qemu-system-x86_64.exe" : "/usr/local/bin/qemu-system-x86_64",
+      ...String(this.env.PATH || "").split(path.delimiter).map((folder) => path.join(folder, exe)),
     ].filter(Boolean);
     let qemuPath = null;
     for (const item of candidates) {
-      if (path.isAbsolute(item) ? await exists(item) : item === exe) { qemuPath = item; break; }
+      if (await exists(item)) { qemuPath = item; break; }
     }
     const qemuImgPath = this.env.TRABAJODOR_QEMU_IMG || (qemuPath && (path.isAbsolute(qemuPath)
       ? path.join(path.dirname(qemuPath), img) : img));
