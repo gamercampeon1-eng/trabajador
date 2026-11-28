@@ -1,25 +1,33 @@
 # Trabajodor — hoja de ruta
 
 ## Estado actual
-- Interfaz web estática con navegación, lista de tareas local y chat claramente marcado como demostración.
-- El estado del ordenador virtual indica que no está conectado.
-- No hay backend, autenticación, persistencia, ejecución de código ni proveedor remoto configurado.
 
-## Etapas propuestas
-1. Implementar el ordenador Linux local con QEMU + Debian XFCE + noVNC, con persistencia y acceso solo por loopback. Consultar [el diseño de la VM Linux local](LOCAL_LINUX_VM.md).
-2. Completar el empaquetado USB y verificar rutas relativas, persistencia en la unidad y arranque sin red. Consultar [el diseño del modo portable](PORTABLE_MODE.md).
-3. Validar la interfaz y las necesidades del espacio de trabajo.
-4. Elegir un proveedor de entorno remoto y comprobar sus costes, límites y requisitos antes de crear recursos.
-5. Diseñar autenticación y API; no guardar secretos en el navegador ni en el repositorio.
-6. Implementar un entorno aislado por usuario, con límites de CPU/RAM/tiempo, cuotas, limpieza y auditoría.
-7. Conectar archivos y tareas con almacenamiento seguro.
-8. Probar un modelo local de Ollama en el PC y decidir si Trabajodor lo usará mediante un puente local autenticado o si el asistente vivirá en el servidor.
-9. Añadir integración con robótica y asistente de IA solo después de definir permisos y límites.
-10. Automatizar pruebas, despliegue y documentación.
+La rama `main` contiene una primera implementación del runtime local y de los preparadores USB:
+- Servidor local loopback con cookie de sesión, controles de origen y WebSocket con ticket de un solo uso.
+- Integración de QEMU y noVNC para una VM Debian persistente, sin red por defecto.
+- Modelo Qwen3 4B Q4_K_M servido por llama.cpp en CPU, sin dependencia de Ollama.
+- Integración de lectura de tareas Moodle (cuando el centro habilita REST) y generación local de borradores.
+- Preparador Windows para descargar/verificar componentes y preparador EducaAndOS para completar la instalación.
+- Workflow Linux de sintaxis y pruebas; workflow Windows para analizar la sintaxis de PowerShell.
 
-## Principios de seguridad
-- No ejecutar código arbitrario en el servidor web principal.
-- No exponer terminales o puertos remotos directamente a Internet.
-- No solicitar ni almacenar claves privadas en el frontend.
-- No habilitar recursos con coste ni crear cuentas externas sin aprobación explícita.
-- Mantener claramente separados el modo de demostración y las funciones conectadas.
+**Estado de validación:** las pruebas automáticas de runtime pasaron en GitHub Actions en el commit `be73bd1`. La sintaxis del preparador Bash también se comprueba. Todavía no se ha probado la preparación completa de una USB física, el escritorio Debian en EducaAndOS ni el rendimiento de Qwen3 en un portátil escolar. No declarar la VM ni la IA como operativas en un aula hasta superar esas pruebas.
+
+## Próximas fases
+
+1. Ejecutar el preparador Windows en una USB exFAT/NTFS de 128 GB y comprobar que la segunda ejecución reutiliza las descargas verificadas.
+2. Probar en EducaAndOS x86_64 con y sin KVM, confirmando que el centro permite ejecutar desde USB y midiendo memoria/CPU.
+3. Completar la instalación inicial de Debian XFCE y verificar arranque, reinicio, apagado normal y persistencia del disco qcow2.
+4. Probar llama.cpp/Qwen3 4B en CPU del equipo escolar; ajustar contexto, hilos y perfil de RAM con medidas reales.
+5. Conectar una cuenta Moodle de prueba con un token limitado y comprobar las actividades permitidas por el centro.
+6. Mejorar importación y análisis de adjuntos, formatos de tareas, rúbricas y guardado/exportación de borradores.
+7. Añadir un perfil de escritorio más amplio, terminal y carpeta compartida de proyectos con límites explícitos.
+8. Completar las pruebas de navegador y accesibilidad, empaquetado y documentación final.
+
+## Límites deliberados
+
+- No se crea infraestructura de nube ni recursos de pago.
+- No se pide ni almacena la contraseña de Moodle.
+- El agente prepara borradores y explicaciones; no pulsa «Entregar», no envía actividades ni cambia calificaciones.
+- No se eluden `noexec`, restricciones del centro, autenticación ni controles de Moodle.
+- No se expone VNC, llama.cpp ni el servicio local a la red del aula.
+- El ordenador Linux local es una máquina virtual real solo cuando QEMU y el invitado se han instalado y comprobado; el panel no debe fingir que está encendida.
