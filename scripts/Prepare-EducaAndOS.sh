@@ -200,7 +200,7 @@ fi
 "$QEMU_IMG" --version >/dev/null 2>&1 || fail "qemu-img portable no arranca en este EducaAndOS."
 
 # ISO de instalación Debian estable: selección dinámica y verificación SHA-512 del directorio oficial.
-printf '\\nDescargando el DVD-1 de Debian estable para poder instalarlo sin Internet y verificando SHA-512...\\n'
+printf '\nDescargando el DVD-1 de Debian estable para poder instalarlo sin Internet y verificando SHA-512...\n'
 DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd"
 ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\.iso' | sort -Vu | tail -n1)"
 [[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO DVD-1 actual de Debian."
@@ -216,11 +216,11 @@ if [[ ! -f "$ISO_PATH" ]]; then
   [[ "$ACTUAL" == "$EXPECTED" ]] || fail "La suma SHA-512 de Debian no coincide."
   mv "$ISO_PATH.part" "$ISO_PATH"
 else
-  printf 'Ya existe una ISO Debian en data/linux-vm.\\n'
+  printf 'Ya existe una ISO Debian en data/linux-vm.\n'
 fi
 DISK_PATH="$VM_DIR/debian.qcow2"
 if [[ ! -f "$DISK_PATH" ]]; then
-  printf 'Creando disco qcow2 dinámico de 32 GB (no reserva 32 GB de golpe)...\\n'
+  printf 'Creando disco qcow2 dinámico de 32 GB (no reserva 32 GB de golpe)...\n'
   "$TOOLS/qemu/qemu-img" create -f qcow2 "$DISK_PATH" 32G
 fi
 
