@@ -159,12 +159,15 @@ export class VmManager {
       "-device", "virtio-vga",
       "-device", "qemu-xhci",
       "-device", "usb-tablet",
-      "-netdev", "user,id=net0",
-      "-device", "virtio-net-pci,netdev=net0",
       "-display", "none",
       "-vnc", `127.0.0.1:${display}`,
       "-monitor", "stdio",
     ];
+    if (this.env.TRABAJODOR_VM_NETWORK === "nat") {
+      args.push("-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0");
+    } else {
+      args.push("-nic", "none");
+    }
     if (!state.installed) args.push("-cdrom", this.isoPath, "-boot", "once=d,menu=off");
     await fs.mkdir(this.dataDir, { recursive: true });
     const log = await fs.open(this.logPath, "a");
