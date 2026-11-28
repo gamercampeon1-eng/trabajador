@@ -80,6 +80,19 @@ export class LocalModelManager {
     } catch { return false; }
   }
 
+  async rotateLog(logPath) {
+    try {
+      const info = await fs.stat(logPath);
+      if (info.size > 2 * 1024 * 1024) {
+        const previous = logPath + ".1";
+        await fs.rm(previous, { force: true });
+        await fs.rename(logPath, previous);
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+
   async start() {
     if (this.process && this.process.exitCode === null && !this.process.killed && await this.health()) {
       return { ...(await this.status()), running: true };
@@ -113,6 +126,7 @@ export class LocalModelManager {
       "--no-webui",
     ];
     const logPath = path.join(this.dataDir, "llama-server.log");
+    await this.rotateLog(logPath);
     const log = await fs.open(logPath, "a");
     const child = spawn(binary, args, { cwd: this.dataDir, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     this.process = child;
