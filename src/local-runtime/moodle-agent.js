@@ -67,6 +67,7 @@ export function stripHtml(value) {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
     .replace(/[ \t]+/g, " ")
+    .replace(/^[ \t]+|[ \t]+$/gm, "")
     .replace(/\n\s*\n\s*\n/g, "\n\n")
     .trim();
 }
