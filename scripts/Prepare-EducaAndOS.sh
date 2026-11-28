@@ -77,24 +77,30 @@ if [[ -z "$LLAMA_BIN" ]]; then
   python3 - "$TMP/llama-meta.txt" <<'PY'
 import json, re, sys, urllib.request
 req = urllib.request.Request(
-    "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest",
+    "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30",
     headers={"Accept":"application/vnd.github+json","User-Agent":"Trabajodor-USB"},
 )
 with urllib.request.urlopen(req, timeout=30) as response:
-    release = json.load(response)
-assets = release.get("assets", [])
-asset = next((a for a in assets if re.search(r"bin-ubuntu-x64\.tar\.gz$", a.get("name", ""))), None)
-if not asset:
-    raise SystemExit("No aparece el paquete CPU Ubuntu x64 en la última release estable de llama.cpp.")
-digest = asset.get("digest") or ""
-if not digest.startswith("sha256:"):
-    raise SystemExit("GitHub no publicó un digest SHA-256 para el paquete. Se cancela la descarga por seguridad.")
+    releases = json.load(response)
+selected = None
+for release in releases:
+    asset = next((a for a in release.get("assets", [])
+                  if re.fullmatch(r"llama-b[0-9]+-bin-ubuntu-x64\.tar\.gz", a.get("name", ""))), None)
+    if asset:
+        digest = asset.get("digest") or ""
+        if digest.startswith("sha256:"):
+            selected = (release.get("tag_name", ""), asset, digest.split(":", 1)[1])
+            break
+if not selected:
+    raise SystemExit("No se encontró una release oficial de llama.cpp con binario Ubuntu x64 y digest SHA-256.")
+tag, asset, digest = selected
 with open(sys.argv[1], "w", encoding="utf-8") as file:
-    file.write(asset["name"] + "\n" + asset["browser_download_url"] + "\n" + digest.split(":",1)[1] + "\n")
+    file.write(tag + "\n" + asset["name"] + "\n" + asset["browser_download_url"] + "\n" + digest + "\n")
 PY
-  LLAMA_FILE="$(sed -n '1p' "$TMP/llama-meta.txt")"
-  LLAMA_URL="$(sed -n '2p' "$TMP/llama-meta.txt")"
-  LLAMA_SHA="$(sed -n '3p' "$TMP/llama-meta.txt")"
+  LLAMA_TAG="$(sed -n '1p' "$TMP/llama-meta.txt")"
+  LLAMA_FILE="$(sed -n '2p' "$TMP/llama-meta.txt")"
+  LLAMA_URL="$(sed -n '3p' "$TMP/llama-meta.txt")"
+  LLAMA_SHA="$(sed -n '4p' "$TMP/llama-meta.txt")"
   curl -fL --retry 3 "$LLAMA_URL" -o "$TMP/llama.tar.gz"
   ACTUAL="$(sha256sum "$TMP/llama.tar.gz" | awk '{print $1}')"
   [[ "$ACTUAL" == "$LLAMA_SHA" ]] || fail "El SHA-256 de llama.cpp no coincide con GitHub."
