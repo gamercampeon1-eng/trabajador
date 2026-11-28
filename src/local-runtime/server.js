@@ -1,0 +1,214 @@
+import http from "node:http";
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import net from "node:net";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
+import { VmManager } from "./vm-manager.js";
+import { MoodleConnector, generateAssignmentDraft, ollamaStatus } from "./moodle-agent.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const HOST = "127.0.0.1";
+const PORT = Math.min(65535, Math.max(1024, Number(process.env.TRABAJODOR_PORT) || 4179));
+const ORIGIN = `http://${HOST}:${PORT}`;
+const BODY_LIMIT = 512 * 1024;
+const SESSION = crypto.randomBytes(32).toString("base64url");
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
+  ".woff": "font/woff", ".woff2": "font/woff2",
+};
+const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "linux-vm") });
+const moodle = new MoodleConnector();
+const tickets = new Map();
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
+
+function isLoopback(address = "") {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+function send(res, status, value, headers = {}) {
+  const body = Buffer.from(typeof value === "string" ? value : JSON.stringify(value));
+  res.writeHead(status, {
+    "Content-Type": typeof value === "string" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8",
+    "Content-Length": body.length,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://${HOST}:${PORT}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+    ...headers,
+  });
+  res.end(body);
+}
+function reject(res, status, message) {
+  return send(res, status, { error: { message } });
+}
+function checkLocal(req) {
+  return isLoopback(req.socket.remoteAddress)
+    && req.headers.host === `${HOST}:${PORT}`;
+}
+function checkAction(req) {
+  return checkLocal(req)
+    && req.headers.origin === ORIGIN
+    && String(req.headers.cookie || "").split(";").some((part) => part.trim() === `trabajodor_local=${SESSION}`);
+}
+async function readJson(req) {
+  const type = String(req.headers["content-type"] || "").toLowerCase();
+  if (!type.startsWith("application/json")) throw Object.assign(new Error("Se esperaba JSON."), { status: 415 });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > BODY_LIMIT) throw Object.assign(new Error("La petición es demasiado grande."), { status: 413 });
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+  catch { throw Object.assign(new Error("JSON no válido."), { status: 400 }); }
+}
+async function staticFile(req, res, pathname) {
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { return reject(res, 400, "Ruta no válida."); }
+  let base = ROOT;
+  let relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
+  if (relative.startsWith("vendor/novnc/")) {
+    base = path.join(ROOT, "node_modules", "@novnc", "novnc");
+    relative = relative.slice("vendor/novnc/".length);
+  }
+  const file = path.resolve(base, relative);
+  if (!file.startsWith(base + path.sep) || !MIME[path.extname(file)]) return reject(res, 404, "No encontrado.");
+  try {
+    const data = await fs.readFile(file);
+    const headers = {
+      "Content-Type": MIME[path.extname(file)],
+      "Content-Length": data.length,
+      "Cache-Control": file.includes("node_modules") ? "public, max-age=86400" : "no-cache",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (decoded === "/" || decoded === "/index.html") {
+      headers["Set-Cookie"] = `trabajodor_local=${SESSION}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`;
+      headers["Content-Security-Policy"] = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://${HOST}:${PORT}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
+    }
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : data);
+  } catch { reject(res, 404, "No encontrado."); }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (!checkLocal(req)) return reject(res, 403, "Trabajodor solo acepta conexiones desde este PC en 127.0.0.1.");
+  let url;
+  try { url = new URL(req.url, ORIGIN); } catch { return reject(res, 400, "URL no válida."); }
+  try {
+    if (url.pathname === "/api/health" && req.method === "GET") return send(res, 200, { ok: true, localOnly: true });
+
+    if (url.pathname === "/api/vm/status" && req.method === "GET") return send(res, 200, await vm.status());
+    if (url.pathname === "/api/ollama/status" && req.method === "GET") return send(res, 200, await ollamaStatus());
+
+    if (url.pathname === "/api/moodle/status" && req.method === "GET") return send(res, 200, moodle.status());
+    if (url.pathname === "/api/moodle/assignments" && req.method === "GET") {
+      if (!moodle.connected) return reject(res, 409, "Conecta primero Moodle.");
+      return send(res, 200, { assignments: await moodle.assignments() });
+    }
+
+    if (["POST", "PUT", "DELETE"].includes(req.method) && !checkAction(req)) {
+      return reject(res, 403, "Acción local no autorizada. Recarga Trabajodor desde su dirección local.");
+    }
+
+    if (url.pathname === "/api/vm/prepare" && req.method === "POST") {
+      const result = await vm.prepareDisk();
+      return send(res, 200, result);
+    }
+    if (url.pathname === "/api/vm/start" && req.method === "POST") return send(res, 200, await vm.start());
+    if (url.pathname === "/api/vm/stop" && req.method === "POST") return send(res, 200, await vm.stop());
+    if (url.pathname === "/api/vm/installed" && req.method === "POST") return send(res, 200, await vm.markInstalled());
+
+    if (url.pathname === "/api/vm/ticket" && req.method === "GET") {
+      const vncPort = vm.getVncPort();
+      if (!vncPort) return reject(res, 409, "El ordenador Linux no está encendido.");
+      const ticket = crypto.randomBytes(24).toString("base64url");
+      tickets.set(ticket, { vncPort, expires: Date.now() + 30000 });
+      return send(res, 200, { ticket });
+    }
+
+    if (url.pathname === "/api/moodle/connect" && req.method === "POST") {
+      const body = await readJson(req);
+      return send(res, 200, await moodle.connect(body.url, body.token));
+    }
+    if (url.pathname === "/api/moodle/disconnect" && req.method === "POST") {
+      moodle.disconnect();
+      return send(res, 200, moodle.status());
+    }
+    if (url.pathname === "/api/agent/generate" && req.method === "POST") {
+      const body = await readJson(req);
+      const assignment = body.assignmentId ? moodle.findAssignment(body.assignmentId) : null;
+      if (body.assignmentId && !assignment) return reject(res, 404, "No encuentro esa actividad. Actualiza la lista de Moodle.");
+      const result = await generateAssignmentDraft({
+        task: body.task,
+        assignment,
+        model: body.model || process.env.OLLAMA_MODEL || "qwen3:8b",
+      });
+      return send(res, 200, result);
+    }
+
+    return reject(res, 404, "Ruta no encontrada.");
+  } catch (error) {
+    const status = Number(error.status) || (error.message?.includes("no responde") ? 503 : 400);
+    return reject(res, status, String(error.message || "Error interno.").slice(0, 1000));
+  }
+});
+
+server.on("upgrade", (req, socket, head) => {
+  const deny = () => { socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); socket.destroy(); };
+  let url;
+  try { url = new URL(req.url, ORIGIN); } catch { return deny(); }
+  if (!checkLocal(req) || req.headers.origin !== ORIGIN || url.pathname !== "/api/vm/socket") return deny();
+  const ticket = url.searchParams.get("ticket");
+  const entry = tickets.get(ticket);
+  tickets.delete(ticket);
+  if (!entry || entry.expires < Date.now() || !vm.getVncPort() || entry.vncPort !== vm.getVncPort()) return deny();
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const tcp = net.createConnection({ host: "127.0.0.1", port: entry.vncPort });
+    let closed = false;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      tcp.destroy();
+      if (ws.readyState === ws.OPEN) ws.close();
+    };
+    tcp.once("error", finish);
+    tcp.once("close", finish);
+    ws.on("message", (data, binary) => {
+      if (!binary || tcp.destroyed || data.length > 1024 * 1024) return finish();
+      if (!tcp.write(data)) ws.pause();
+    });
+    tcp.on("drain", () => ws.resume());
+    tcp.on("data", (data) => {
+      if (ws.readyState !== ws.OPEN) return finish();
+      if (ws.bufferedAmount > 4 * 1024 * 1024) return finish();
+      ws.send(data, { binary: true }, (error) => { if (error) finish(); });
+    });
+    ws.once("close", finish);
+    ws.once("error", finish);
+  });
+});
+
+const purge = setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of tickets) if (value.expires < now) tickets.delete(key);
+}, 10000);
+purge.unref();
+
+server.listen(PORT, HOST, () => {
+  console.log(`Trabajodor local disponible en ${ORIGIN}`);
+  console.log("El servicio solo escucha en 127.0.0.1; no se publica en la red.");
+});
+
+async function shutdown() {
+  clearInterval(purge);
+  await vm.stop().catch(() => {});
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 25000).unref();
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
