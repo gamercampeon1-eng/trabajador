@@ -11,8 +11,9 @@
 3. Diseñar autenticación y API; no guardar secretos en el navegador ni en el repositorio.
 4. Implementar un entorno aislado por usuario, con límites de CPU/RAM/tiempo, cuotas, limpieza y auditoría.
 5. Conectar archivos y tareas con almacenamiento seguro.
-6. Añadir integración con robótica y, si se decide, un asistente de IA.
-7. Automatizar pruebas, despliegue y documentación.
+6. Probar un modelo local de Ollama en el PC y decidir si Trabajodor lo usará mediante un puente local autenticado o si el asistente vivirá en el servidor.
+7. Añadir integración con robótica y asistente de IA solo después de definir permisos y límites.
+8. Automatizar pruebas, despliegue y documentación.
 
 ## Principios de seguridad
 - No ejecutar código arbitrario en el servidor web principal.
