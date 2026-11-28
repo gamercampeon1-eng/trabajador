@@ -17,7 +17,7 @@ trap cleanup EXIT
 
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta la herramienta del sistema: $1"; }
-for tool in curl python3 tar sha256sum sha512sum find mktemp cp chmod grep sort tail awk sed df; do need "$tool"; done
+for tool in tar sha256sum sha512sum find mktemp cp chmod df awk; do need "$tool"; done
 
 ARCH="$(uname -m)"
 [[ "$ARCH" == "x86_64" ]] || fail "Esta preparación automática necesita EducaAndOS de 64 bits x86_64. Arquitectura detectada: $ARCH."
@@ -62,6 +62,10 @@ NODE_ARCHIVE="$CACHE/node-linux.tar.xz"
 NODE_META="$CACHE/node-linux.meta"
 mkdir -p "$NODE_DIR"
 if [[ ! -f "$NODE_ARCHIVE" || ! -f "$NODE_META" ]]; then
+  need curl
+  need python3
+  need sed
+  need tail
   printf '\nPreparando caché de Node.js desde nodejs.org...\n'
   curl -fsSL --retry 3 https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt -o "$TMP/node-SHASUMS256.txt"
   NODE_FILE="$(awk '$2 ~ /^node-v24[.].*-linux-x64[.]tar[.]xz$/ {print $2}' "$TMP/node-SHASUMS256.txt" | tail -n1)"
@@ -104,6 +108,8 @@ LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -print -quit 2>/dev/nu
 if [[ -z "$LLAMA_BIN" ]]; then
   printf '\n[3/5] Preparando llama.cpp CPU x64...\n'
   if [[ ! -f "$LLAMA_ARCHIVE" || ! -f "$LLAMA_META" ]]; then
+    need curl
+    need python3
     python3 - "$TMP/llama-meta.txt" <<'PY'
 import json, re, sys, urllib.request
 req = urllib.request.Request(
@@ -153,6 +159,7 @@ fi
 # Qwen3 4B Q4_K_M: archivo único de 2,5 GB, con SHA-256 publicado por el repositorio oficial Qwen.
 MODEL="$MODEL_DIR/Qwen3-4B-Q4_K_M.gguf"
 if [[ ! -f "$MODEL" ]] || [[ "$(sha256sum "$MODEL" | awk '{print $1}')" != "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5" ]]; then
+  need curl
   printf '\n[4/4] Descargando Qwen3 4B Q4_K_M (aprox. 2,5 GB) y verificando SHA-256...\n'
   rm -f "$MODEL.part"
   curl -fL --retry 5 --retry-delay 2 "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf" -o "$MODEL.part"
@@ -171,6 +178,8 @@ QEMU_APP="$QEMU_DIR/QEMU-x86_64.AppImage"
 QEMU_META="$CACHE/qemu.meta"
 mkdir -p "$QEMU_DIR"
 if [[ ! -f "$QEMU_APP" || ! -f "$QEMU_META" ]]; then
+  need curl
+  need python3
   printf '\nPreparando QEMU-AppImage portable...\n'
   python3 - "$TMP/qemu-meta.txt" <<'PY'
 import json, re, sys, urllib.request
@@ -224,6 +233,10 @@ mkdir -p "$VM_DIR"
 ISO_PATH="$VM_DIR/debian-install.iso"
 ISO_META="$CACHE/debian-iso.meta"
 if [[ ! -f "$ISO_PATH" || ! -f "$ISO_META" ]]; then
+  need curl
+  need grep
+  need sort
+  need tail
   printf '\nPreparando la ISO DVD-1 de Debian...\n'
   DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd"
   ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\.iso' | sort -Vu | tail -n1)"
