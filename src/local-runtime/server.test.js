@@ -62,6 +62,24 @@ test("local server serves app and noVNC, and rejects unauthorised actions", asyn
       body: "{}",
     });
     assert.equal(accepted.status, 200);
+
+    const draftSave = await fetch(origin + "/api/agent/drafts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie },
+      body: JSON.stringify({ name: "draft-123.md", content: "# Mi actividad\\n\\nBorrador de prueba válido." }),
+    });
+    assert.equal(draftSave.status, 200);
+    const draftRead = await fetch(origin + "/api/agent/drafts/draft-123.md", { headers: { Cookie: cookie } });
+    assert.equal(draftRead.status, 200);
+    assert.match((await draftRead.json()).content, /Borrador de prueba/);
+    const badDraftName = await fetch(origin + "/api/agent/drafts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie },
+      body: JSON.stringify({ name: "../secreto.md", content: "Esto no debe guardarse." }),
+    });
+    assert.equal(badDraftName.status, 400);
+    const drafts = await fetch(origin + "/api/agent/drafts", { headers: { Cookie: cookie } });
+    assert.deepEqual((await drafts.json()).drafts.map((item) => item.name), ["draft-123.md"]);
   } finally {
     child.kill("SIGTERM");
     await new Promise((resolve) => {
