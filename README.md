@@ -29,14 +29,16 @@ Las descargas verifican sus sumas SHA-256/SHA-512 antes de usarse. QEMU se obtie
 
 ## Usarlo en el ordenador de clase (EducaAndOS)
 
-El objetivo es no necesitar Ollama, instalaciones globales ni permisos de administrador.
+El objetivo es no necesitar Ollama, instalaciones globales ni permisos de administrador. Los archivos grandes (modelo, ISO y disco virtual) permanecen en la USB. El preparador ahora crea su área temporal dentro de `data/` de la USB; el lanzador también dirige allí `TMPDIR` y la caché XDG para evitar llenar el disco interno del aula.
+
+Esto minimiza la escritura en el PC, pero **no garantiza un consumo total de disco interno inferior a 8 GB**: EducaAndOS, el navegador y sus propios temporales siguen usando el almacenamiento del equipo. La aplicación no copia deliberadamente el modelo ni el disco virtual al PC. Se requiere que el sistema permita ejecutar desde USB; no se intenta eludir un bloqueo `noexec`.
 
 1. Conecta la USB.
 2. Abre una terminal en la carpeta de Trabajodor y ejecuta `bash PREPARAR_EDUCAANDOS.sh`. Este paso verifica la caché, extrae el runtime Linux en una carpeta temporal y deja los binarios listos en la USB.
 3. Ejecuta `bash INICIAR_EDUCAANDOS.sh`.
 4. Se abrirá Trabajodor en `http://127.0.0.1:4179`.
 
-El lanzador comprueba `noexec` y la ejecución real desde la USB. Si el centro bloquea la ejecución desde unidades extraíbles, Trabajodor se detiene y no intenta eludir esa política. La primera preparación puede requerir Internet si la USB no se ha preparado previamente en Windows.
+El lanzador comprueba `noexec` y la ejecución real desde la USB. Si el centro bloquea la ejecución desde unidades extraíbles, Trabajodor se detiene y no intenta eludir esa política. La primera preparación puede requerir Internet si la USB no se ha preparado previamente en Windows. El USB debe permanecer conectado mientras se usa Trabajodor; con una sola memoria, tú e Iván podréis usarlo por turnos, no simultáneamente.
 
 ## Instalar el ordenador Linux virtual
 
