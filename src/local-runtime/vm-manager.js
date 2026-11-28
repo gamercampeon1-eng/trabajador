@@ -135,6 +135,19 @@ export class VmManager {
     return this.status();
   }
 
+  async rotateLog() {
+    try {
+      const info = await fs.stat(this.logPath);
+      if (info.size > 2 * 1024 * 1024) {
+        const previous = this.logPath + ".1";
+        await fs.rm(previous, { force: true });
+        await fs.rename(this.logPath, previous);
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+
   async start() {
     const current = await this.status();
     if (current.running) return current;
@@ -170,6 +183,7 @@ export class VmManager {
     }
     if (!state.installed) args.push("-cdrom", this.isoPath, "-boot", "once=d,menu=off");
     await fs.mkdir(this.dataDir, { recursive: true });
+    await this.rotateLog();
     const log = await fs.open(this.logPath, "a");
     const child = spawn(bins.qemuPath, args, { cwd: this.dataDir, windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
     this.child = child;
@@ -209,6 +223,18 @@ export class VmManager {
     const deadline = Date.now() + 20000;
     while (Date.now() < deadline && child.exitCode === null) await delay(250);
     if (child.exitCode === null) return { ...(await this.status()), stopping: true, reason: "Se solicitó el apagado al Linux. Si no responde, apágalo desde el propio escritorio." };
+    return this.status();
+  }
+
+  async forceStop() {
+    const child = this.child;
+    if (!child || child.exitCode !== null) return this.status();
+    child.kill("SIGTERM");
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline && child.exitCode === null) await delay(200);
+    if (child.exitCode === null) child.kill("SIGKILL");
+    const finalDeadline = Date.now() + 3000;
+    while (Date.now() < finalDeadline && child.exitCode === null) await delay(100);
     return this.status();
   }
 
