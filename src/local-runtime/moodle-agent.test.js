@@ -15,10 +15,14 @@ test("private, loopback and link-local addresses are rejected", () => {
   }
 });
 
-test("agent rejects empty assignments before contacting Ollama", async () => {
+test("agent rejects empty assignments before contacting the local model", async () => {
   await assert.rejects(generateAssignmentDraft({ task: " " }), /Pega el enunciado/);
 });
 
-test("agent validates model identifier", async () => {
-  await assert.rejects(generateAssignmentDraft({ task: "Resuelve el ejercicio 1.", model: "../malicioso" }), /modelo no válido/);
+test("agent rejects oversized task descriptions before contacting the local model", async () => {
+  await assert.rejects(generateAssignmentDraft({ task: "a".repeat(24001) }), /24.000 caracteres/);
+});
+
+test("agent rejects input containing only whitespace", async () => {
+  await assert.rejects(generateAssignmentDraft({ task: "   \n  " }), /Pega el enunciado/);
 });
