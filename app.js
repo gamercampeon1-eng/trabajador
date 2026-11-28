@@ -182,6 +182,7 @@ byId("chat-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ messages: chatHistory.slice(-12) })
     });
     chatHistory.push({ role: "assistant", content: result.answer });
+    if (chatHistory.length > 12) chatHistory.splice(0, chatHistory.length - 12);
     thinking.textContent = result.answer;
     setStatus("llm-status", "IA local activa · " + result.model, "good");
   } catch (error) {
