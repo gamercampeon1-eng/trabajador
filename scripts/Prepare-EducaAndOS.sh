@@ -5,12 +5,19 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TOOLS="$ROOT/tools"
 DATA="$ROOT/data"
 MODEL_DIR="$DATA/models"
-TMP="$TOOLS/.prepare-tmp"
-mkdir -p "$TOOLS" "$MODEL_DIR" "$TMP"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/trabajodor-prepare.XXXXXX")"
+mkdir -p "$TOOLS" "$MODEL_DIR"
+cleanup() {
+  rm -rf "$TMP"
+  for partial in "${MODEL:-}.part" "${ISO_PATH:-}.part" "${QEMU_APP:-}.part"; do
+    [[ "$partial" == ".part" ]] || rm -f "$partial"
+  done
+}
+trap cleanup EXIT
 
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta la herramienta del sistema: $1"; }
-for tool in curl python3 tar sha256sum sha512sum find; do need "$tool"; done
+for tool in curl python3 tar sha256sum sha512sum find mktemp cp chmod; do need "$tool"; done
 
 ARCH="$(uname -m)"
 [[ "$ARCH" == "x86_64" ]] || fail "Esta preparación automática necesita EducaAndOS de 64 bits x86_64. Arquitectura detectada: $ARCH."
@@ -25,6 +32,19 @@ if command -v findmnt >/dev/null 2>&1; then
     *,noexec,*) fail "La USB está montada con noexec. El centro bloquea la ejecución desde esta unidad; no se intentará eludirlo." ;;
   esac
 fi
+
+# Prueba real de permisos de ejecución antes de descargar herramientas grandes.
+EXEC_PROBE="$TOOLS/.exec-check-$.sh"
+printf '#!/bin/sh\\nexit 0\\n' > "$EXEC_PROBE"
+chmod u+x "$EXEC_PROBE" 2>/dev/null || true
+if ! "$EXEC_PROBE" >/dev/null 2>&1; then
+  rm -f "$EXEC_PROBE"
+  fail "Este montaje USB no permite ejecutar programas. No se copiarán binarios a otras carpetas para esquivar la política del centro; usa una unidad o montaje autorizado con ejecución."
+fi
+rm -f "$EXEC_PROBE"
+
+TMP_FREE_KB="$(df -Pk "$TMP" | awk 'NR==2 {print $4}')"
+(( TMP_FREE_KB >= 500000 )) || fail "Necesitas al menos 500 MB libres en el almacenamiento temporal del sistema para preparar los archivos."
 
 FREE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
 (( FREE_KB >= 12000000 )) || fail "Necesitas al menos 12 GB libres para preparar modelo, motor e ISO. La USB no tiene espacio suficiente."
