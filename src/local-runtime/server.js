@@ -76,9 +76,15 @@ async function staticFile(req, res, pathname) {
   try { decoded = decodeURIComponent(pathname); } catch { return reject(res, 400, "Ruta no válida."); }
   let base = ROOT;
   let relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
-  if (relative.startsWith("vendor/novnc/")) {
+  const isNoVnc = relative.startsWith("vendor/novnc/");
+  if (isNoVnc) {
     base = path.join(ROOT, "node_modules", "@novnc", "novnc");
     relative = relative.slice("vendor/novnc/".length);
+  } else {
+    const publicRootFile = new Set(["index.html", "app.js", "styles.css"]);
+    const publicDoc = relative.startsWith("docs/") && relative.endsWith(".md")
+      && !relative.split("/").some((part) => part === "." || part === "..");
+    if (!publicRootFile.has(relative) && !publicDoc) return reject(res, 404, "No encontrado.");
   }
   const file = path.resolve(base, relative);
   if (!file.startsWith(base + path.sep) || !MIME[path.extname(file)]) return reject(res, 404, "No encontrado.");
