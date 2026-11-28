@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPrivateAddress, stripHtml, generateAssignmentDraft } from "./moodle-agent.js";
+import { isPrivateAddress, stripHtml, generateAssignmentDraft, chatWithLocalModel } from "./moodle-agent.js";
 
 test("stripHtml converts assignment markup into safe readable text", () => {
   assert.equal(stripHtml("<p>Hola&nbsp;mundo</p><p>2 &lt; 3 &amp; 4 &gt; 1</p>"), "Hola mundo\n2 < 3 & 4 > 1");
@@ -20,9 +20,22 @@ test("agent rejects empty assignments before contacting the local model", async 
 });
 
 test("agent rejects oversized task descriptions before contacting the local model", async () => {
-  await assert.rejects(generateAssignmentDraft({ task: "a".repeat(24001) }), /24.000 caracteres/);
+  await assert.rejects(generateAssignmentDraft({ task: "a".repeat(10001) }), /10.000 caracteres/);
 });
 
 test("agent rejects input containing only whitespace", async () => {
   await assert.rejects(generateAssignmentDraft({ task: "   \n  " }), /Pega el enunciado/);
+});
+
+test("chat bounds conversation length for smaller classroom context", async () => {
+  const tooMany = Array.from({ length: 9 }, () => ({ role: "user", content: "hola" }));
+  await assert.rejects(chatWithLocalModel({ messages: tooMany }), /1 y 8 mensajes/);
+  const tooLarge = [{ role: "user", content: "a".repeat(4001) }];
+  await assert.rejects(chatWithLocalModel({ messages: tooLarge }), /4.000 caracteres/);
+  const oversizedHistory = [
+    { role: "user", content: "a".repeat(4000) },
+    { role: "assistant", content: "b".repeat(4000) },
+    { role: "user", content: "c".repeat(100) },
+  ];
+  await assert.rejects(chatWithLocalModel({ messages: oversizedHistory }), /límite de contexto/);
 });
