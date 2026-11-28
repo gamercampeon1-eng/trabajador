@@ -10,11 +10,6 @@ const PORT = 11435;
 const HOST = "127.0.0.1";
 const BASE_URL = `http://${HOST}:${PORT}/v1`;
 
-async function canReadWrite(file) {
-  try { const handle = await fs.open(file, "r+"); await handle.close(); return true; }
-  catch { return false; }
-}
-
 export class LocalModelManager {
   constructor({ rootDir, dataDir = path.join(rootDir, "data", "models"), env = process.env } = {}) {
     this.rootDir = rootDir;
