@@ -33,7 +33,8 @@ document.querySelectorAll("[data-view]").forEach((button) => {
     document.querySelectorAll(".nav-item").forEach((item) => {
       const active = item.dataset.view === view;
       item.classList.toggle("active", active);
-      item.setAttribute("aria-current", active ? "page" : "false");
+      if (active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
     });
     byId("crumb-current").textContent = views[view][0];
     byId("page-title").textContent = views[view][1];
@@ -41,8 +42,8 @@ document.querySelectorAll("[data-view]").forEach((button) => {
     if (view === "workspace") {
       document.querySelector(".welcome").scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (view === "tasks") {
-      byId("task-input").focus({ preventScroll: true });
       byId("task-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+      byId("add-task").focus({ preventScroll: true });
     } else if (view === "computer") {
       openStatusDialog("Estado del entorno", "El ordenador remoto no está configurado. No se ejecutan programas ni comandos desde esta página.");
     } else if (unavailableViews[view]) {
