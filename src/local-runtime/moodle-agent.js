@@ -118,10 +118,10 @@ export class MoodleConnector {
     if (!this.connected) throw new Error("Conecta primero tu cuenta de Moodle.");
     if (!/^[a-z][a-z0-9_]{2,100}$/.test(functionName)) throw new Error("Función Moodle no permitida.");
     const url = new URL(this.baseUrl.href.replace(/\/+$/, "") + "/webservice/rest/server.php");
-    url.searchParams.set("wstoken", this.token);
-    url.searchParams.set("wsfunction", functionName);
-    url.searchParams.set("moodlewsrestformat", "json");
     const body = new URLSearchParams();
+    body.set("wstoken", this.token);
+    body.set("wsfunction", functionName);
+    body.set("moodlewsrestformat", "json");
     for (const [key, value] of Object.entries(params)) {
       if (Array.isArray(value)) value.forEach((item, index) => body.set(`${key}[${index}]`, String(item)));
       else if (value !== undefined && value !== null) body.set(key, String(value));
