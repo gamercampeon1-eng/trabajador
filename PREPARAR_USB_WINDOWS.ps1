@@ -14,13 +14,20 @@ function Fail([string]$Message) {
 }
 
 function Save-Text([string]$Path, [string]$Value) {
-  $Encoding = New-Object System.Text.UTF8Encoding($false)
+  $Encoding = [System.Text.UTF8Encoding]::new($false)
   [System.IO.File]::WriteAllText($Path, $Value, $Encoding)
 }
 
 function Download-Verified([string]$Url, [string]$Destination, [string]$Algorithm, [string]$Expected) {
-  $Part = "$Destination.part"
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Destination) | Out-Null
+  if (Test-Path -LiteralPath $Destination) {
+    $Existing = (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash.ToLowerInvariant()
+    if ($Existing -eq $Expected.ToLowerInvariant()) {
+      Write-Host "Ya verificado: $(Split-Path -Leaf $Destination)" -ForegroundColor Green
+      return
+    }
+  }
+  $Part = "$Destination.part"
   Remove-Item $Part -Force -ErrorAction SilentlyContinue
   Write-Host "Descargando $(Split-Path -Leaf $Destination)..."
   & curl.exe --fail --location --retry 5 --retry-delay 2 --silent --show-error --output $Part $Url
@@ -36,7 +43,7 @@ function Download-Verified([string]$Url, [string]$Destination, [string]$Algorith
 try {
   New-Item -ItemType Directory -Force -Path $Tools,$Cache,$Models,$VmData | Out-Null
   $DriveRoot = [System.IO.Path]::GetPathRoot($Root)
-  $Drive = New-Object System.IO.DriveInfo($DriveRoot)
+  $Drive = [System.IO.DriveInfo]::new($DriveRoot)
   if ($Drive.DriveFormat -notin @("exFAT","NTFS")) {
     Fail "La USB debe estar en exFAT o NTFS. El formato actual es $($Drive.DriveFormat). FAT32 no admite los archivos grandes de Linux."
   }
