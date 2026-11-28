@@ -1,23 +1,31 @@
-# Agente local de Moodle
+# Ayudante local de Moodle
 
-## Qué hace esta primera integración
-- Conecta con una instalación Moodle mediante su API oficial de servicios web (HTTPS y token de servicio).
-- Consulta las actividades tipo tarea disponibles para el usuario conectado.
-- Lee el enunciado y prepara un borrador en español con el modelo local de Ollama (por defecto, `qwen3:8b`).
-- También permite pegar manualmente el enunciado si el centro no tiene activada la API.
-- El token de Moodle solo vive en memoria mientras el servicio local está abierto; no se guarda en archivos ni en el navegador.
-- El modelo y las respuestas se procesan en el PC mediante Ollama.
+## IA portable
 
-## Requisitos
-1. Moodle debe tener habilitados los servicios web REST y el administrador debe permitir las funciones `core_webservice_get_site_info` y `mod_assign_get_assignments` en el servicio asignado al usuario.
-2. La dirección del sitio debe ser HTTPS.
-3. Ollama debe estar ejecutándose en el mismo PC y tener descargado `qwen3:8b` (o configurar `OLLAMA_MODEL`).
-4. La primera llamada puede tardar mientras el modelo carga en memoria.
+El ayudante utiliza llama.cpp y el modelo Qwen3 4B Q4_K_M desde la memoria USB. No necesita Ollama instalado en el ordenador del aula. El motor y el archivo GGUF quedan dentro de `tools/` y `data/models/`; se ejecutan solamente en `127.0.0.1`.
 
-Moodle documenta `mod_assign_get_assignments` como función de consulta de cursos y tareas. No todos los centros habilitan REST o las funciones del servicio móvil; si no está disponible, utiliza el modo de pegar el enunciado.
+La preparación está en `PREPARAR_EDUCAANDOS.sh`. Verifica las sumas SHA-256 de los binarios y del modelo. El modelo ocupa aproximadamente 2,5 GB. La generación se hace en CPU para funcionar sin GPU dedicada.
 
-## Automatización y límites
-- El agente prepara, ordena y revisa respuestas; puede explicar cada paso y guardar el borrador localmente.
-- Esta versión no envía tareas, no pulsa «Entregar», no cambia calificaciones ni modifica cursos.
-- El estudiante debe revisar el resultado y realizar personalmente la entrega en Moodle. Las normas del centro y del profesor siguen siendo aplicables.
-- No se piden ni se almacenan contraseñas de Moodle. Se utiliza un token de servicio web introducido voluntariamente, solo en memoria.
+## Conexión Moodle
+
+- Utiliza la API oficial de servicios web REST sobre HTTPS.
+- El administrador de Moodle debe habilitar REST y permitir `core_webservice_get_site_info` y `mod_assign_get_assignments` en el servicio asignado.
+- El usuario introduce la URL del sitio y un token de servicio web. El token se transmite por HTTPS en el cuerpo POST y solo permanece en la memoria del proceso; no se escribe en la USB ni en el navegador.
+- La primera versión importa actividades del módulo Tarea. Si el centro no permite la API, se puede pegar el enunciado manualmente.
+- Los adjuntos se identifican, pero todavía no se descargan ni se analizan todos sus formatos.
+
+## Flujo de trabajo
+
+1. Conecta Moodle cuando la API esté disponible.
+2. Trabajodor lista las tareas devueltas por Moodle.
+3. Selecciona una actividad o pega el enunciado.
+4. El agente usa el modelo local y prepara un borrador en español, paso a paso.
+5. Puedes copiarlo o descargarlo como Markdown, revisarlo y comprenderlo antes de usarlo.
+
+## Límites deliberados
+
+- No pulsa «Entregar», no envía actividades ni cambia calificaciones o cursos.
+- No intenta eludir controles del centro, CAPTCHA, autenticación ni políticas de Moodle.
+- No pide la contraseña de Moodle. El token de servicio web es introducido voluntariamente por el usuario.
+- La disponibilidad de REST y los permisos dependen del centro; no todos los Moodle permiten esta integración.
+- Una respuesta de IA puede equivocarse: verifica resultados, fuentes y requisitos de la actividad.
