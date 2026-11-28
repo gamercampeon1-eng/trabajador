@@ -1,4 +1,5 @@
 const byId = (id) => document.getElementById(id);
+const TASKS_KEY = "trabajodor.tasks.v1";
 
 const views = {
   workspace: ["Mi espacio", "¿Qué vamos a construir hoy?"],
@@ -27,23 +28,75 @@ byId("add-task").addEventListener("click", () => {
   if (!form.hidden) byId("task-input").focus();
 });
 
+function readTasks() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TASKS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((task) =>
+      task && typeof task.title === "string" && typeof task.done === "boolean"
+    ) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTasks(tasks) {
+  try {
+    localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let tasks = readTasks();
+function renderTasks() {
+  const list = byId("task-list");
+  list.replaceChildren();
+  if (!tasks.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-state";
+    empty.textContent = "Todavía no hay tareas. Añade la primera.";
+    list.append(empty);
+    return;
+  }
+  tasks.forEach((task, index) => {
+    const item = document.createElement("li");
+    item.className = "task-row" + (task.done ? " done" : "");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = task.done;
+    checkbox.setAttribute("aria-label", "Marcar tarea como completada");
+    checkbox.addEventListener("change", () => {
+      tasks[index].done = checkbox.checked;
+      saveTasks(tasks);
+      renderTasks();
+    });
+    const label = document.createElement("span");
+    label.textContent = task.title;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-task";
+    remove.textContent = "Quitar";
+    remove.setAttribute("aria-label", "Quitar tarea: " + task.title);
+    remove.addEventListener("click", () => {
+      tasks.splice(index, 1);
+      saveTasks(tasks);
+      renderTasks();
+    });
+    item.append(checkbox, label, remove);
+    list.append(item);
+  });
+}
+renderTasks();
+
 byId("task-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const input = byId("task-input");
   const title = input.value.trim();
   if (!title) return;
-  const empty = byId("task-list").querySelector(".empty-state");
-  if (empty) empty.remove();
-  const item = document.createElement("li");
-  item.className = "task-row";
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.setAttribute("aria-label", "Marcar tarea como completada");
-  const label = document.createElement("span");
-  label.textContent = title;
-  checkbox.addEventListener("change", () => item.classList.toggle("done", checkbox.checked));
-  item.append(checkbox, label);
-  byId("task-list").append(item);
+  tasks.push({ title, done: false });
+  saveTasks(tasks);
+  renderTasks();
   input.value = "";
   input.focus();
 });
