@@ -30,7 +30,7 @@ export class VmManager {
     this.dataDir = dataDir;
     this.env = env;
     this.diskPath = path.join(dataDir, "debian.qcow2");
-    this.isoPath = path.join(dataDir, "debian-netinst.iso");
+    this.isoPath = path.join(dataDir, "debian-install.iso");
     this.statePath = path.join(dataDir, "state.json");
     this.logPath = path.join(dataDir, "qemu.log");
     this.child = null;
@@ -108,7 +108,7 @@ export class VmManager {
       acceleration: this.env.TRABAJODOR_VM_ACCEL || (process.platform === "win32" ? "whpx" : process.platform === "darwin" ? "hvf" : (await this.hasKvm() ? "kvm" : "tcg")),
       reason: !bins.qemuPath ? "No encuentro QEMU. Ejecuta PREPARAR_EDUCAANDOS.sh para preparar el motor portable."
         : !bins.qemuImgAvailable ? "No encuentro qemu-img junto a QEMU."
-        : !isoExists && !state.installed ? "Falta la imagen de instalación de Debian. Ejecuta PREPARAR_EDUCAANDOS.sh desde el USB."
+        : !isoExists && !state.installed ? "Falta el DVD de instalación de Debian. Ejecuta PREPARAR_EDUCAANDOS.sh desde el USB."
         : this.lastError || (this.lastExit !== null && !running ? `QEMU se cerró con código ${this.lastExit}.` : null),
     };
   }
@@ -142,7 +142,7 @@ export class VmManager {
     if (!bins.qemuPath || !bins.qemuImgAvailable) throw new Error("QEMU no está preparado. Consulta la guía de preparación.");
     const state = await this.loadState();
     if (!(await exists(this.diskPath))) await this.prepareDisk();
-    if (!state.installed && !(await exists(this.isoPath))) throw new Error("Falta debian-netinst.iso. Ejecuta PREPARAR_LINUX.bat.");
+    if (!state.installed && !(await exists(this.isoPath))) throw new Error("Falta el DVD de instalación de Debian. Ejecuta PREPARAR_EDUCAANDOS.sh.");
     const port = await freePort();
     const display = port - 5900;
     const accel = this.env.TRABAJODOR_VM_ACCEL || (process.platform === "win32" ? "whpx" : process.platform === "darwin" ? "hvf" : (await this.hasKvm() ? "kvm" : "tcg"));
@@ -164,9 +164,8 @@ export class VmManager {
       "-display", "none",
       "-vnc", `127.0.0.1:${display}`,
       "-monitor", "stdio",
-      "-no-reboot",
     ];
-    if (!state.installed) args.push("-cdrom", this.isoPath, "-boot", "order=d");
+    if (!state.installed) args.push("-cdrom", this.isoPath, "-boot", "once=d,menu=off");
     await fs.mkdir(this.dataDir, { recursive: true });
     const log = await fs.open(this.logPath, "a");
     const child = spawn(bins.qemuPath, args, { cwd: this.dataDir, windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
