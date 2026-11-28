@@ -1,0 +1,27 @@
+name: Local runtime checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Syntax checks
+        run: |
+          node --check app.js
+          node --check src/local-runtime/server.js
+          node --check src/local-runtime/vm-manager.js
+          node --check src/local-runtime/moodle-agent.js
+      - name: Unit and local API tests
+        run: npm test
