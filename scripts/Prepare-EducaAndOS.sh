@@ -64,6 +64,7 @@ fi
 
 printf '\n[2/4] Instalando las dependencias de Trabajodor dentro de la USB...\n'
 export PATH="$NODE_DIR/bin:$PATH"
+export npm_config_cache="$TOOLS/npm-cache"
 "$NODE_DIR/bin/npm" install --omit=dev --no-audit --no-fund --no-progress
 
 # llama.cpp: binario CPU oficial de la última release estable; requiere un digest SHA-256 publicado por GitHub.
@@ -180,8 +181,8 @@ fi
 # ISO de instalación Debian estable: selección dinámica y verificación SHA-512 del directorio oficial.
 printf '\\nDescargando el DVD-1 de Debian estable para poder instalarlo sin Internet y verificando SHA-512...\\n'
 DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd"
-ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\\.iso' | sort -Vu | tail -n1)"
-[[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO netinst actual de Debian."
+ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\.iso' | sort -Vu | tail -n1)"
+[[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO DVD-1 actual de Debian."
 VM_DIR="$DATA/linux-vm"
 mkdir -p "$VM_DIR"
 ISO_PATH="$VM_DIR/debian-install.iso"
