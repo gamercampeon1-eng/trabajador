@@ -65,8 +65,8 @@ export class LocalModelManager {
       modelBytes: stat?.size || 0,
       port: PORT,
       host: HOST,
-      context: Math.floor(os.totalmem() / 1024 ** 3) >= 16 ? 6144 : 4096,
-      threads: Math.max(2, Math.min(4, os.cpus().length - 1)),
+      context: Math.floor(os.totalmem() / 1024 ** 3) >= 16 ? 8192 : Math.floor(os.totalmem() / 1024 ** 3) >= 8 ? 6144 : 4096,
+      threads: Math.max(2, Math.min(Math.floor(os.totalmem() / 1024 ** 3) < 8 ? 2 : 4, os.cpus().length - 1)),
       reason: !binary ? "Falta el motor portable llama.cpp. Ejecuta PREPARAR_EDUCAANDOS.sh."
         : !model ? "Falta el modelo Qwen3 4B en data/models. Ejecuta PREPARAR_EDUCAANDOS.sh."
         : this.lastError || (this.lastExit !== null && !running ? `La IA local se cerró con código ${this.lastExit}.` : null),
