@@ -26,7 +26,7 @@
       <header class="topbar"><div class="crumb">Trabajodor <span>/</span> <b id="crumb-current">Mi espacio</b></div><div class="top-actions"><span class="mode-pill">● Modo demostración</span><button class="avatar" aria-label="Perfil">U</button></div></header>
       <section class="content">
         <div class="welcome" data-home-view><div><p class="eyebrow">TU ESPACIO DE TRABAJO</p><h1 id="page-title">¿Qué vamos a construir hoy?</h1><p class="subhead">Organiza tus tareas y prepara tu entorno de robótica desde el navegador.</p></div><span class="date-chip">PRIMERA VERSIÓN</span></div>
-        <div class="status-banner" data-home-view><span class="status-icon">!</span><div><b>El ordenador virtual todavía no está conectado</b><p>Esta interfaz ya funciona en el navegador. Para ejecutar programas en una máquina remota hará falta configurar un servidor seguro.</p></div><button id="status-details" class="text-button">Ver estado</button></div>
+        <div class="status-banner" data-home-view><span class="status-icon">!</span><div><b>Tu ordenador Linux local está preparado para configurarse</b><p>Trabajodor puede ejecutar Debian en este PC. Enciéndelo desde «Ordenador Linux»; no depende de un servidor en la nube.</p></div><button id="status-details" class="text-button">Ver estado</button></div>
         <div class="section-heading" data-home-view><h2>Tu espacio</h2><span>Accesos rápidos</span></div>
         <div class="quick-grid" data-home-view>
           <button class="quick-card" data-view="tasks"><span class="tile-icon violet">☷</span><b>Mis tareas</b><small>Planifica lo que quieres hacer</small><span class="card-arrow">↗</span></button>
@@ -74,11 +74,11 @@
           <div class="panel draft-panel"><div class="panel-heading"><div><h3>Borrador del trabajo</h3><p>Revísalo, comprueba los pasos y edítalo antes de usarlo.</p></div><div class="task-actions"><button id="agent-copy" class="small-button" disabled>Copiar</button><button id="agent-download" class="small-button" disabled>Descargar .md</button></div></div><pre id="agent-output" class="agent-output">Tu borrador aparecerá aquí.</pre></div>
           <p class="academic-note">Trabajodor puede ayudarte a resolver y comprender las actividades. Tú revisas el trabajo y realizas personalmente la entrega en Moodle.</p>
         </section>
-        <footer>Trabajodor <span>·</span> Construido por etapas, con seguridad primero.</footer>
+        <footer data-home-view>Trabajodor <span>·</span> Construido por etapas, con seguridad primero.</footer>
       </section>
     </main>
   </div>
-  <dialog id="status-dialog"><div class="dialog-head"><h2>Estado del entorno</h2><button id="close-dialog" aria-label="Cerrar">×</button></div><p><b>Interfaz:</b> disponible en el navegador.</p><p><b>Ordenador remoto:</b> no configurado.</p><p><b>Ejecución de código:</b> desactivada. No se ejecutan comandos ni programas desde esta página.</p><p class="dialog-note">Siguiente etapa: elegir y configurar un proveedor de entorno remoto aislado, con límites de recursos y autenticación.</p></dialog>
+  <dialog id="status-dialog"><div class="dialog-head"><h2>Estado del entorno</h2><button id="close-dialog" aria-label="Cerrar">×</button></div><p><b>Interfaz:</b> disponible en el navegador.</p><p><b>Ordenador Linux local:</b> consulta el panel Ordenador Linux.</p><p><b>Ejecución de código:</b> desactivada. No se ejecutan comandos ni programas desde esta página.</p><p class="dialog-note">La máquina Linux local se ejecuta en este PC y solo escucha conexiones por 127.0.0.1.</p></dialog>
   <script src="app.js"></script>
 </body>
 </html>
