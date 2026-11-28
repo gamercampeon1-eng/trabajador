@@ -260,7 +260,8 @@ async function refreshVmStatus() {
     byId("vm-start").disabled = running || !vmState.qemuAvailable || !vmState.qemuImgAvailable || (!vmState.isoExists && !vmState.installed);
     byId("vm-stop").disabled = !running;
     byId("vm-installed").hidden = !running || vmState.installed;
-    byId("vm-resources").textContent = "RAM: 4 GB · CPU: 4 núcleos · Disco virtual: " + (vmState.diskExists ? "32 GB (dinámico)" : "no creado");
+    const accelLabel = vmState.acceleration === "kvm" ? "KVM acelerado" : vmState.acceleration === "tcg" ? "emulación por software (lenta)" : vmState.acceleration.toUpperCase();
+    byId("vm-resources").textContent = "RAM: " + (vmState.memoryMb / 1024).toFixed(1) + " GB · CPU: " + vmState.cpus + " · " + accelLabel + " · Disco: " + (vmState.diskExists ? "32 GB dinámicos" : "no creado");
     if (running) {
       byId("vm-help").textContent = vmState.installed
         ? "La máquina virtual está encendida. El disco virtual conserva tus archivos entre sesiones."
@@ -268,14 +269,15 @@ async function refreshVmStatus() {
       try { await connectVmDisplay(); } catch (error) { byId("vm-help").textContent = error.message; }
     } else {
       disconnectVmDisplay();
-      byId("vm-help").textContent = vmState.reason || (vmState.installed ? "Linux está listo. Pulsa Iniciar Linux." : "Primera ejecución: instala Debian y selecciona XFCE. Ejecuta PREPARAR_LINUX.bat si todavía falta la ISO.");
+      byId("vm-help").textContent = vmState.reason || (vmState.installed ? "Linux está listo. Pulsa Iniciar Linux." : "Primera ejecución: instala Debian y selecciona XFCE. Ejecuta PREPARAR_EDUCAANDOS.sh desde el USB si todavía falta la ISO.");
+      if (vmState.acceleration === "tcg") byId("vm-help").textContent += " Este equipo no permite acceso KVM; el escritorio puede ir lento.";
     }
   } catch (error) {
     setStatus("vm-status", "Servicio local no iniciado", "bad");
     byId("vm-start").disabled = true;
     byId("vm-stop").disabled = true;
     byId("vm-installed").hidden = true;
-    byId("vm-help").textContent = "Abre Trabajodor con INICIAR_TRABAJODOR.bat; no abras index.html directamente. " + error.message;
+    byId("vm-help").textContent = "En EducaAndOS usa INICIAR_EDUCAANDOS.sh; no abras index.html directamente. " + error.message;
     disconnectVmDisplay();
   }
 }
@@ -417,7 +419,7 @@ byId("agent-generate").addEventListener("click", async () => {
     return;
   }
   const assignment = moodleAssignments.find((item) => String(item.id) === assignmentId);
-  const fullTask = [assignment ? "Curso: " + assignment.course + "\nActividad: " + assignment.name + "\nEnunciado de Moodle:\n" + assignment.intro : "", task].filter(Boolean).join("\n\nInformación adicional del estudiante:\n");
+  const fullTask = task;
   byId("agent-generate").disabled = true;
   byId("agent-output").textContent = "El modelo local está trabajando. La primera respuesta puede tardar mientras carga el modelo…";
   try {
