@@ -67,7 +67,7 @@
             <label>Actividades disponibles<select id="moodle-assignments" disabled><option value="">Conecta Moodle para cargar actividades</option></select></label>
             <p id="moodle-assignment-info" class="assignment-info">Todavía no hay ninguna actividad seleccionada.</p>
             <label for="agent-task">Enunciado o información adicional</label>
-            <textarea id="agent-task" rows="6" maxlength="24000" placeholder="Pega aquí el enunciado, las preguntas y los materiales si no conectas Moodle…"></textarea>
+            <textarea id="agent-task" rows="6" maxlength="10000" placeholder="Pega aquí el enunciado, las preguntas y los materiales si no conectas Moodle…"></textarea>
             <div class="agent-controls"><label>Modelo local<input id="agent-model" value="Qwen3-4B-Q4_K_M" maxlength="100" readonly></label><div class="agent-actions"><button id="agent-generate" class="primary-button">✦ Preparar trabajo</button><button id="agent-generate-all" class="secondary-button" disabled>Preparar todas las tareas</button><button id="agent-cancel-all" class="secondary-button" hidden>Cancelar lote</button></div></div>
             <p class="fine-print">El modelo Qwen3 4B se ejecuta desde la USB en tu PC, sin Ollama. La primera respuesta puede tardar mientras carga el modelo. No se envían tareas ni se pulsan botones de entrega.</p>
           </div>
