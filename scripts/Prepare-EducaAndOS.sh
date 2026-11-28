@@ -168,13 +168,13 @@ EOF
 fi
 
 # ISO de instalación Debian estable: selección dinámica y verificación SHA-512 del directorio oficial.
-printf '\\nDescargando la ISO netinst de Debian estable y verificando SHA-512...\\n'
-DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-cd"
-ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-netinst\\.iso' | sort -Vu | tail -n1)"
+printf '\\nDescargando el DVD-1 de Debian estable para poder instalarlo sin Internet y verificando SHA-512...\\n'
+DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd"
+ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\\.iso' | sort -Vu | tail -n1)"
 [[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO netinst actual de Debian."
 VM_DIR="$DATA/linux-vm"
 mkdir -p "$VM_DIR"
-ISO_PATH="$VM_DIR/debian-netinst.iso"
+ISO_PATH="$VM_DIR/debian-install.iso"
 if [[ ! -f "$ISO_PATH" ]]; then
   curl -fsSL --retry 3 "$DEBIAN_BASE/SHA512SUMS" -o "$TMP/SHA512SUMS"
   EXPECTED="$(awk -v f="$ISO_NAME" '$2==f || $2=="*"f {print $1; exit}' "$TMP/SHA512SUMS")"
