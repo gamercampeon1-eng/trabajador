@@ -34,7 +34,7 @@ if command -v findmnt >/dev/null 2>&1; then
 fi
 
 # Prueba real de permisos de ejecución antes de descargar herramientas grandes.
-EXEC_PROBE="$TOOLS/.exec-check-$.sh"
+EXEC_PROBE="$TOOLS/.exec-check-$$.sh"
 printf '#!/bin/sh\nexit 0\n' > "$EXEC_PROBE"
 chmod u+x "$EXEC_PROBE" 2>/dev/null || true
 if ! "$EXEC_PROBE" >/dev/null 2>&1; then
