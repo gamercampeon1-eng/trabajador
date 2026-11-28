@@ -3,6 +3,7 @@ const TASKS_KEY = "trabajodor.tasks.v1";
 const MAX_TASKS = 500;
 const MAX_TASK_TITLE = 120;
 let storageAvailable = true;
+let usbTaskStorage = false;
 
 const views = {
   workspace: ["Mi espacio", "¿Qué vamos a construir hoy?"],
@@ -58,9 +59,9 @@ document.querySelectorAll("[data-view]").forEach((button) => {
 byId("status-details").addEventListener("click", () => document.querySelector('[data-view="computer"]').click());
 byId("close-dialog").addEventListener("click", () => byId("status-dialog").close());
 
-byId("clear-completed").addEventListener("click", () => {
+byId("clear-completed").addEventListener("click", async () => {
   tasks = tasks.filter((task) => !task.done);
-  saveTasks(tasks);
+  await saveTasks(tasks);
   renderTasks();
 });
 
@@ -70,24 +71,31 @@ byId("add-task").addEventListener("click", () => {
   if (!form.hidden) byId("task-input").focus();
 });
 
-function readTasks() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(TASKS_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((task) => task && typeof task.title === "string" && typeof task.done === "boolean")
+function normalizeTasks(value) {
+  return Array.isArray(value)
+    ? value.filter((task) => task && typeof task.title === "string" && typeof task.done === "boolean")
       .slice(0, MAX_TASKS)
       .map((task) => ({ title: task.title.trim().slice(0, MAX_TASK_TITLE), done: task.done }))
-      .filter((task) => task.title.length > 0);
+      .filter((task) => task.title.length > 0)
+    : [];
+}
+
+function readTasks() {
+  try {
+    return normalizeTasks(JSON.parse(localStorage.getItem(TASKS_KEY) || "[]"));
   } catch {
     storageAvailable = false;
     return [];
   }
 }
 
-function saveTasks(tasks) {
+async function saveTasks(value) {
   try {
-    localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    if (usbTaskStorage) {
+      await apiRequest("/api/tasks", { method: "PUT", body: JSON.stringify({ tasks: normalizeTasks(value) }) });
+    } else {
+      localStorage.setItem(TASKS_KEY, JSON.stringify(normalizeTasks(value)));
+    }
     storageAvailable = true;
     return true;
   } catch {
@@ -100,8 +108,9 @@ let tasks = readTasks();
 function renderTasks() {
   const completed = tasks.filter((task) => task.done).length;
   const pending = tasks.length - completed;
-  const summary = `${pending} pendiente${pending === 1 ? "" : "s"} · ${completed} completada${completed === 1 ? "" : "s"}`;
-  byId("task-summary").textContent = storageAvailable ? summary : `${summary} · No se pudo guardar en este navegador`;
+  const summary = pending + " pendiente" + (pending === 1 ? "" : "s") + " · " + completed + " completada" + (completed === 1 ? "" : "s");
+  const storageText = storageAvailable ? (usbTaskStorage ? " · guardadas en la USB" : " · guardadas en este navegador") : (usbTaskStorage ? " · error al guardar en la USB" : " · error al guardar");
+  byId("task-summary").textContent = summary + storageText;
   byId("clear-completed").hidden = completed === 0;
   const list = byId("task-list");
   list.replaceChildren();
@@ -119,9 +128,9 @@ function renderTasks() {
     checkbox.type = "checkbox";
     checkbox.checked = task.done;
     checkbox.setAttribute("aria-label", "Marcar tarea como completada");
-    checkbox.addEventListener("change", () => {
+    checkbox.addEventListener("change", async () => {
       tasks[index].done = checkbox.checked;
-      saveTasks(tasks);
+      await saveTasks(tasks);
       renderTasks();
     });
     const label = document.createElement("span");
@@ -131,9 +140,9 @@ function renderTasks() {
     remove.className = "remove-task";
     remove.textContent = "Quitar";
     remove.setAttribute("aria-label", "Quitar tarea: " + task.title);
-    remove.addEventListener("click", () => {
+    remove.addEventListener("click", async () => {
       tasks.splice(index, 1);
-      saveTasks(tasks);
+      await saveTasks(tasks);
       renderTasks();
     });
     item.append(checkbox, label, remove);
@@ -142,19 +151,19 @@ function renderTasks() {
 }
 renderTasks();
 
-byId("task-form").addEventListener("submit", (event) => {
+byId("task-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const input = byId("task-input");
   const title = input.value.trim();
   if (!title) return;
   if (tasks.length >= MAX_TASKS) {
-    input.setCustomValidity(`Máximo ${MAX_TASKS} tareas para mantener la app ligera.`);
+    input.setCustomValidity("Máximo " + MAX_TASKS + " tareas para mantener la app ligera.");
     input.reportValidity();
     input.setCustomValidity("");
     return;
   }
   tasks.push({ title: title.slice(0, MAX_TASK_TITLE), done: false });
-  saveTasks(tasks);
+  await saveTasks(tasks);
   renderTasks();
   input.value = "";
   input.focus();
@@ -196,6 +205,26 @@ byId("chat-form").addEventListener("submit", async (event) => {
   }
 });
 
+
+async function loadTasksFromUsb() {
+  const browserTasks = tasks.slice();
+  try {
+    const result = await apiRequest("/api/tasks");
+    usbTaskStorage = true;
+    const usbTasks = normalizeTasks(result.tasks);
+    if (!usbTasks.length && browserTasks.length) {
+      tasks = browserTasks;
+      await saveTasks(tasks);
+    } else {
+      tasks = usbTasks;
+      storageAvailable = true;
+    }
+    renderTasks();
+  } catch {
+    usbTaskStorage = false;
+    renderTasks();
+  }
+}
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(path, {
@@ -590,6 +619,7 @@ byId("agent-model").addEventListener("change", refreshLocalModelStatus);
 
 refreshVmStatus();
 refreshLocalModelStatus();
+loadTasksFromUsb();
 
 function addMessage(text, className) {
   const message = document.createElement("div");
