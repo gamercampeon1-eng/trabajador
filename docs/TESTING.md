@@ -21,7 +21,8 @@ Esta lista sirve para revisar el prototipo en un navegador sin instalar herramie
 
 - [ ] Añadir una tarea vacía no crea una fila.
 - [ ] Añadir una tarea válida la muestra en la lista.
-- [ ] Marcarla como completada cambia su presentación.
+- [ ] Marcarla como completada cambia su presentación y actualiza el contador pendiente/completada.
+- [ ] El contador usa singular y plural correctamente.
 - [ ] Quitarla la elimina.
 - [ ] Recargar la página conserva las tareas en el almacenamiento local del navegador.
 
