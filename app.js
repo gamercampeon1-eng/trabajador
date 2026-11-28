@@ -9,17 +9,51 @@ const views = {
   computer: ["Ordenador virtual", "Consulta el estado de tu entorno remoto."]
 };
 
+const unavailableViews = {
+  files: {
+    title: "Archivos aún no conectados",
+    body: "Esta versión no tiene almacenamiento de archivos ni sincronización. No se ha subido ningún archivo."
+  },
+  robotics: {
+    title: "Herramientas de robótica",
+    body: "El espacio de robótica todavía está en preparación. Aún no ejecuta simulaciones ni controla dispositivos."
+  }
+};
+
+function openStatusDialog(title, body) {
+  byId("status-dialog").querySelector("h2").textContent = title;
+  byId("status-dialog").querySelector(".dialog-note").textContent = body;
+  byId("status-dialog").showModal();
+}
+
 document.querySelectorAll("[data-view]").forEach((button) => {
   button.addEventListener("click", () => {
     const view = button.dataset.view;
-    document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === view));
+    if (!views[view]) return;
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      const active = item.dataset.view === view;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-current", active ? "page" : "false");
+    });
     byId("crumb-current").textContent = views[view][0];
     byId("page-title").textContent = views[view][1];
-    if (view === "computer") byId("status-dialog").showModal();
+
+    if (view === "workspace") {
+      document.querySelector(".welcome").scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (view === "tasks") {
+      byId("task-input").focus({ preventScroll: true });
+      byId("task-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (view === "computer") {
+      openStatusDialog("Estado del entorno", "El ordenador remoto no está configurado. No se ejecutan programas ni comandos desde esta página.");
+    } else if (unavailableViews[view]) {
+      openStatusDialog(unavailableViews[view].title, unavailableViews[view].body);
+    }
   });
 });
 
-byId("status-details").addEventListener("click", () => byId("status-dialog").showModal());
+byId("status-details").addEventListener("click", () => {
+  openStatusDialog("Estado del entorno", "El ordenador remoto no está configurado. No se ejecutan programas ni comandos desde esta página.");
+});
 byId("close-dialog").addEventListener("click", () => byId("status-dialog").close());
 
 byId("add-task").addEventListener("click", () => {
