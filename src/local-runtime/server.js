@@ -25,6 +25,7 @@ const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "linu
 const moodle = new MoodleConnector();
 const modelManager = new LocalModelManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "models") });
 const draftsDir = path.join(ROOT, "data", "moodle-drafts");
+const tasksFile = path.join(ROOT, "data", "tasks.json");
 const tickets = new Map();
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
 
@@ -118,6 +119,40 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === "/api/vm/status" && req.method === "GET") return send(res, 200, await vm.status());
     if (url.pathname === "/api/llm/status" && req.method === "GET") return send(res, 200, await modelManager.status());
+
+    if (url.pathname === "/api/tasks" && req.method === "GET") {
+      let tasks = [];
+      try {
+        const stored = JSON.parse(await fs.readFile(tasksFile, "utf8"));
+        if (!Array.isArray(stored)) throw new Error("El archivo de tareas de la USB está dañado.");
+        tasks = stored
+          .filter((task) => task && typeof task.title === "string" && typeof task.done === "boolean")
+          .slice(0, 500)
+          .map((task) => ({ title: task.title.trim().slice(0, 120), done: task.done }))
+          .filter((task) => task.title.length > 0);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      return send(res, 200, { tasks, storage: "usb" });
+    }
+    if (url.pathname === "/api/tasks" && req.method === "PUT") {
+      const body = await readJson(req);
+      if (!Array.isArray(body.tasks) || body.tasks.length > 500) return reject(res, 400, "La lista debe contener como máximo 500 tareas.");
+      const tasks = [];
+      for (const task of body.tasks) {
+        if (!task || typeof task.title !== "string" || typeof task.done !== "boolean") {
+          return reject(res, 400, "Una tarea tiene un formato no válido.");
+        }
+        const title = task.title.trim();
+        if (!title || title.length > 120) return reject(res, 400, "Cada tarea debe tener entre 1 y 120 caracteres.");
+        tasks.push({ title, done: task.done });
+      }
+      await fs.mkdir(path.dirname(tasksFile), { recursive: true });
+      const temporary = tasksFile + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
+      await fs.writeFile(temporary, JSON.stringify(tasks, null, 2), { encoding: "utf8", mode: 0o600, flag: "wx" });
+      await fs.rename(temporary, tasksFile);
+      return send(res, 200, { saved: true, count: tasks.length, storage: "usb" });
+    }
 
     if (url.pathname === "/api/moodle/status" && req.method === "GET") return send(res, 200, moodle.status());
     if (url.pathname === "/api/moodle/assignments" && req.method === "GET") {
