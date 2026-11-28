@@ -1,37 +1,47 @@
-# Modo USB local — diseño y límites
+# Modo USB local — preparación para el aula
 
-## Objetivo
-Que Trabajodor pueda llevarse en una memoria USB y abrirse en un PC Windows sin instalar dependencias. El modo USB debe funcionar sin Internet y sin servidor remoto. No debe modificar ni copiar código de ESLAVO.
+## Diseño actual
 
-## Lo que sí puede hacer el prototipo actual
-- Abrir la interfaz estática desde `index.html`.
-- Guardar tareas en el almacenamiento del navegador cuando ese navegador permita almacenamiento para archivos locales.
-- Mostrar claramente que IA, ejecución de código y ordenador remoto no están conectados.
+La ruta soportada para el aula es una USB de 128 GB preparada desde Windows y utilizada en un PC EducaAndOS x86_64. La carpeta contiene el runtime, el modelo local y los datos. No requiere Ollama, un servidor en la nube ni instalación global.
 
-## Limitación importante
-Abrir `index.html` desde una memoria USB no garantiza que los datos queden guardados en la memoria: los navegadores pueden aislar o limpiar el almacenamiento de archivos locales y los datos suelen quedar asociados al perfil del navegador. Tampoco convierte la memoria en un ordenador ni permite ejecutar código de forma segura.
+## Preparación en casa (Windows con Internet)
 
-## Diseño recomendado para la versión portable real
-1. Empaquetar la interfaz y un runtime portable firmado/redistribuible en una carpeta USB, con rutas relativas y sin instalación global.
-2. Añadir un lanzador Windows que compruebe requisitos, detecte la letra de unidad y abra la aplicación local. No debe elevar privilegios ni desactivar protecciones.
-3. Guardar proyectos y ajustes explícitamente dentro de una carpeta `data/` de la USB, con exportación/importación y recuperación ante escrituras fallidas.
-4. Mantener el modo sin conexión como predeterminado. No enviar telemetría ni contenido a servicios externos.
-5. Mantener IA opcional: usar un runtime local ya instalado o permitir descargar un modelo conscientemente. No incluir modelos grandes por defecto; indicar espacio y compatibilidad antes de descargar.
-6. No ofrecer ejecución arbitraria de programas desde la interfaz hasta contar con un sandbox aislado y límites. No ejecutar archivos de usuario mediante el proceso principal.
-7. Si se usa un servidor local, enlazar solo a loopback, elegir un puerto libre, validar el origen y cerrar el proceso al salir. Nunca abrir el puerto a la red local o Internet por defecto.
-8. En PCs de escuela, respetar las políticas: si bloquean ejecutables desde USB, ofrecer únicamente la interfaz web estática.
+1. Usa una USB exFAT o NTFS; FAT32 no admite los archivos grandes. Reserva al menos 12 GB libres para los componentes iniciales.
+2. Descarga el repositorio completo en la USB.
+3. Ejecuta `PREPARAR_USB_WINDOWS.bat`. El script descarga Node.js, dependencias web, llama.cpp CPU x64, Qwen3 4B Q4_K_M, QEMU-AppImage y el DVD-1 de Debian.
+4. Cada componente se valida mediante SHA-256 o SHA-512 antes de conservarse. Las descargas válidas se reutilizan en siguientes ejecuciones.
 
-## Criterios de aceptación
-- La carpeta se puede mover de una letra de unidad a otra sin romper rutas.
-- No necesita permisos de administrador ni escribe fuera de la USB, salvo archivos temporales documentados.
-- Los datos siguen presentes tras cerrar y volver a abrir; si la unidad está protegida contra escritura, se avisa sin perder silenciosamente cambios.
-- Arranque sin red, mensajes de estado honestos y ninguna llamada de red inesperada.
-- Pruebas en Windows con Chrome/Edge y con la USB retirada de forma segura.
-- No se declara “portable completo” hasta probar persistencia real en la unidad y empaquetado en un PC limpio.
+El preparador Windows solo escribe en la USB y en una carpeta temporal del sistema; no instala programas globales.
 
-## Optimizaciones y revisión
-- Mantener la interfaz ligera, sin frameworks ni dependencias de ejecución mientras siga siendo estática.
-- Evitar operaciones de almacenamiento sin control de errores; mostrar al usuario si no se pudo guardar.
-- Validar y limitar datos importados, y usar `textContent` para mostrar texto del usuario.
-- Probar navegación por teclado, tamaños pequeños, almacenamiento bloqueado y datos corruptos.
-- No prometer velocidad de IA sin medir el modelo y el equipo que lo ejecuta.
+## Uso en el aula (EducaAndOS)
+
+1. Conecta la USB.
+2. Abre una terminal en la carpeta de Trabajodor.
+3. Ejecuta `bash PREPARAR_EDUCAANDOS.sh`. Verifica la caché, extrae el runtime Linux en `/tmp`, copia el binario Node y prepara el disco qcow2.
+4. Ejecuta `bash INICIAR_EDUCAANDOS.sh` y abre Trabajodor en `http://127.0.0.1:4179`.
+
+El modo offline presupone que los recursos ya fueron precargados desde Windows. El preparador comprueba `noexec` y realiza una prueba real de ejecución desde la USB. Si el centro impide ejecutar binarios desde unidades extraíbles, se detiene sin buscar formas de eludir la política.
+
+## Componentes y huella
+
+- Node portable + librerías web: unas decenas de MB.
+- Qwen3 4B Q4_K_M: aproximadamente 2,5 GB, modelo CPU sin Ollama.
+- llama.cpp CPU x64: unas decenas de MB.
+- QEMU-AppImage comunitaria: alrededor de 170 MB según la release descargada.
+- Debian DVD-1: varios GB, con suma oficial SHA-512.
+- Disco Debian: 32 GB virtuales dinámicos; el archivo real crece con el uso.
+
+Una USB de 128 GB dispone de espacio suficiente para el paquete inicial, el disco virtual y los proyectos. El rendimiento de E/S depende de la velocidad real de la memoria; un SSD externo o USB 3.x rápido es preferible.
+
+## Seguridad y límites
+
+- Servidor Trabajodor, VNC y llama.cpp escuchan en loopback.
+- La VM no tiene red por defecto y no monta unidades ni carpetas completas del anfitrión.
+- El token Moodle no se persiste.
+- No se solicita administrador, no se usa `sudo`, no se deshabilita antivirus y no se cambian políticas del centro.
+- TCG es emulación por software; sin KVM la máquina puede ir lenta.
+- No se garantiza que cada versión de EducaAndOS tenga las bibliotecas necesarias para los binarios portables. Se debe probar en el equipo real del centro.
+
+## Validación pendiente
+
+La sintaxis Bash/JavaScript y las pruebas automáticas del runtime se comprueban en CI. Aún falta una prueba de campo de una USB física de 128 GB en un portátil real EducaAndOS, instalación Debian XFCE, encendido/apagado y mediciones de velocidad de Qwen3.
