@@ -12,6 +12,7 @@ import { LocalModelManager } from "./llm-manager.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HOST = "127.0.0.1";
 const PORT = 4179;
+const DATA_DIR = path.resolve(process.env.TRABAJODOR_DATA_DIR || path.join(ROOT, "data"));
 const ORIGIN = `http://${HOST}:${PORT}`;
 const BODY_LIMIT = 512 * 1024;
 const SESSION = crypto.randomBytes(32).toString("base64url");
@@ -21,11 +22,11 @@ const MIME = {
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".md": "text/markdown; charset=utf-8",
   ".woff": "font/woff", ".woff2": "font/woff2",
 };
-const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "linux-vm") });
+const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(DATA_DIR, "linux-vm") });
 const moodle = new MoodleConnector();
-const modelManager = new LocalModelManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "models") });
-const draftsDir = path.join(ROOT, "data", "moodle-drafts");
-const tasksFile = path.join(ROOT, "data", "tasks.json");
+const modelManager = new LocalModelManager({ rootDir: ROOT, dataDir: path.join(DATA_DIR, "models") });
+const draftsDir = path.join(DATA_DIR, "moodle-drafts");
+const tasksFile = path.join(DATA_DIR, "tasks.json");
 const tickets = new Map();
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
 
