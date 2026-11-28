@@ -1,7 +1,7 @@
 import dns from "node:dns/promises";
 import net from "node:net";
 
-function isPrivateAddress(address) {
+export function isPrivateAddress(address) {
   const family = net.isIP(address);
   if (family === 4) {
     const [a, b] = address.split(".").map(Number);
@@ -56,7 +56,7 @@ function flattenAssignments(payload) {
   return rows;
 }
 
-function stripHtml(value) {
+export function stripHtml(value) {
   return value
     .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
@@ -171,7 +171,8 @@ export async function ollamaStatus({ baseUrl = "http://127.0.0.1:11434" } = {}) 
 }
 
 export async function generateAssignmentDraft({ task, assignment, model = "qwen3:8b", baseUrl = "http://127.0.0.1:11434" }) {
-  const description = String(task || assignment?.intro || "").trim();
+  const description = [assignment?.intro || "", String(task || "")]
+    .map((item) => item.trim()).filter(Boolean).join("\n\nInformación adicional del estudiante:\n");
   if (description.length < 10) throw new Error("Pega el enunciado o selecciona una actividad de Moodle.");
   if (description.length > 24000) throw new Error("El enunciado supera el límite local de 24.000 caracteres.");
   if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)) throw new Error("Nombre de modelo no válido.");
