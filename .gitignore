@@ -10,3 +10,9 @@ dist/
 build/
 .coverage
 .pytest_cache/
+
+data/
+*.qcow2
+*.iso
+*.log
+*.tmp
