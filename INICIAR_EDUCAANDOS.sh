@@ -11,7 +11,10 @@ fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 [[ -d "$ROOT/node_modules/ws" ]] || fail "Faltan dependencias. Ejecuta bash PREPARAR_EDUCAANDOS.sh."
 [[ -d "$ROOT/node_modules/@novnc/novnc" ]] || fail "Falta noVNC. Ejecuta bash PREPARAR_EDUCAANDOS.sh."
 
-mkdir -p "$ROOT/data"
+mkdir -p "$ROOT/data" "$ROOT/data/tmp" "$ROOT/data/cache"
+# Direct app/QEMU temporary and cache files to the USB instead of the classroom PC.
+export TMPDIR="$ROOT/data/tmp"
+export XDG_CACHE_HOME="$ROOT/data/cache"
 if [[ -f "$LOG" && "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 2097152 ]]; then
   mv -f "$LOG" "$LOG.1"
 fi
