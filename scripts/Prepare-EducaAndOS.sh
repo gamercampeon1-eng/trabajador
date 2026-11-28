@@ -96,14 +96,15 @@ cp "$NODE_EXTRACT/bin/node" "$NODE_EXE"
 chmod u+x "$NODE_EXE" 2>/dev/null || true
 "$NODE_EXE" --version >/dev/null 2>&1 || fail "El binario Node.js no se puede ejecutar desde la USB."
 export PATH="$NODE_DIR:$PATH"
-# llama.cpp: binario CPU oficial de la última release estable; requiere un digest SHA-256 publicado por GitHub.
+# llama.cpp: binario CPU x64 cacheado y verificado por SHA-256.
 LLAMA_DIR="$TOOLS/llama"
+LLAMA_ARCHIVE="$CACHE/llama-linux.tar.gz"
+LLAMA_META="$CACHE/llama-linux.meta"
 LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -print -quit 2>/dev/null || true)"
 if [[ -z "$LLAMA_BIN" ]]; then
-  printf '\n[3/4] Descargando llama.cpp CPU x64 y verificando el digest publicado...\n'
-  rm -rf "$TMP/llama" "$TMP/llama.tar.gz"
-  mkdir -p "$TMP/llama" "$LLAMA_DIR"
-  python3 - "$TMP/llama-meta.txt" <<'PY'
+  printf '\n[3/5] Preparando llama.cpp CPU x64...\n'
+  if [[ ! -f "$LLAMA_ARCHIVE" || ! -f "$LLAMA_META" ]]; then
+    python3 - "$TMP/llama-meta.txt" <<'PY'
 import json, re, sys, urllib.request
 req = urllib.request.Request(
     "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30",
@@ -115,26 +116,28 @@ selected = None
 for release in releases:
     asset = next((a for a in release.get("assets", [])
                   if re.fullmatch(r"llama-b[0-9]+-bin-ubuntu-x64\.tar\.gz", a.get("name", ""))), None)
-    if asset:
-        digest = asset.get("digest") or ""
-        if digest.startswith("sha256:"):
-            selected = (release.get("tag_name", ""), asset, digest.split(":", 1)[1])
-            break
+    if asset and (asset.get("digest") or "").startswith("sha256:"):
+        selected = (release.get("tag_name", ""), asset, asset["digest"].split(":", 1)[1])
+        break
 if not selected:
-    raise SystemExit("No se encontró una release oficial de llama.cpp con binario Ubuntu x64 y digest SHA-256.")
+    raise SystemExit("No se encontró una release de llama.cpp con binario Ubuntu x64 y digest SHA-256.")
 tag, asset, digest = selected
 with open(sys.argv[1], "w", encoding="utf-8") as file:
-    file.write(tag + "\n" + asset["name"] + "\n" + asset["browser_download_url"] + "\n" + digest + "\n")
+    file.write(tag + "|" + asset["name"] + "|" + digest + "\n")
 PY
-  LLAMA_TAG="$(sed -n '1p' "$TMP/llama-meta.txt")"
-  LLAMA_FILE="$(sed -n '2p' "$TMP/llama-meta.txt")"
-  LLAMA_URL="$(sed -n '3p' "$TMP/llama-meta.txt")"
-  LLAMA_SHA="$(sed -n '4p' "$TMP/llama-meta.txt")"
-  curl -fL --retry 3 "$LLAMA_URL" -o "$TMP/llama.tar.gz"
-  ACTUAL="$(sha256sum "$TMP/llama.tar.gz" | awk '{print $1}')"
-  [[ "$ACTUAL" == "$LLAMA_SHA" ]] || fail "El SHA-256 de llama.cpp no coincide con GitHub."
+    IFS='|' read -r LLAMA_TAG LLAMA_FILE LLAMA_SHA < "$TMP/llama-meta.txt"
+    curl -fL --retry 3 "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/$LLAMA_FILE" -o "$LLAMA_ARCHIVE.part"
+    ACTUAL="$(sha256sum "$LLAMA_ARCHIVE.part" | awk '{print $1}')"
+    [[ "$ACTUAL" == "$LLAMA_SHA" ]] || fail "El SHA-256 de llama.cpp no coincide con GitHub."
+    mv "$LLAMA_ARCHIVE.part" "$LLAMA_ARCHIVE"
+    printf '%s|%s|%s\n' "$LLAMA_TAG" "$LLAMA_FILE" "$LLAMA_SHA" > "$LLAMA_META"
+  fi
+  IFS='|' read -r LLAMA_TAG LLAMA_FILE LLAMA_SHA < "$LLAMA_META"
+  [[ -n "$LLAMA_SHA" ]] || fail "La metadata de llama.cpp está dañada."
+  ACTUAL="$(sha256sum "$LLAMA_ARCHIVE" | awk '{print $1}')"
+  [[ "$ACTUAL" == "$LLAMA_SHA" ]] || fail "El SHA-256 del archivo llama.cpp cacheado no coincide."
   mkdir -p "$TMP/llama-extracted" "$LLAMA_DIR"
-  tar -xzf "$TMP/llama.tar.gz" -C "$TMP/llama-extracted"
+  tar -xzf "$LLAMA_ARCHIVE" -C "$TMP/llama-extracted"
   # Dereference symlinks on the temporary Linux filesystem before copying to exFAT/NTFS.
   cp -aL "$TMP/llama-extracted/." "$LLAMA_DIR/"
   LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -print -quit)"
@@ -144,7 +147,7 @@ PY
 else
   chmod u+x "$LLAMA_BIN" 2>/dev/null || true
   [[ -x "$LLAMA_BIN" ]] || fail "llama-server no se puede ejecutar desde esta USB."
-  printf '\n[3/4] llama.cpp portable ya está preparado.\n'
+  printf '\n[3/5] llama.cpp portable ya está preparado.\n'
 fi
 
 # Qwen3 4B Q4_K_M: archivo único de 2,5 GB, con SHA-256 publicado por el repositorio oficial Qwen.
