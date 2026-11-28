@@ -1,0 +1,16 @@
+{
+  "name": "trabajodor-local",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Entorno local portable de Trabajodor con VM Linux y asistente académico",
+  "engines": { "node": ">=20.0.0" },
+  "scripts": {
+    "start": "node src/local-runtime/server.js",
+    "test": "node --test src/local-runtime/*.test.js"
+  },
+  "dependencies": {
+    "@novnc/novnc": "1.7.0",
+    "ws": "8.23.1"
+  }
+}
