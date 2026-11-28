@@ -163,12 +163,15 @@ else
   printf '\n[4/4] El modelo Qwen3 4B ya está verificado en la USB.\n'
 fi
 
-# QEMU: incluir motor portable, aunque el PC de preparación ya tenga QEMU instalado.
-QEMU_BIN="$TOOLS/qemu/qemu-system-x86_64"
-QEMU_IMG="$TOOLS/qemu/qemu-img"
-mkdir -p "$TOOLS/qemu"
-if [[ ! -x "$QEMU_BIN" || ! -x "$QEMU_IMG" ]]; then
-  printf '\nDescargando QEMU-AppImage portable (sin instalación global)...\n'
+# QEMU-AppImage portable: runtime community build, integrity checked with GitHub SHA-256.
+QEMU_DIR="$TOOLS/qemu"
+QEMU_BIN="$QEMU_DIR/qemu-system-x86_64"
+QEMU_IMG="$QEMU_DIR/qemu-img"
+QEMU_APP="$QEMU_DIR/QEMU-x86_64.AppImage"
+QEMU_META="$CACHE/qemu.meta"
+mkdir -p "$QEMU_DIR"
+if [[ ! -f "$QEMU_APP" || ! -f "$QEMU_META" ]]; then
+  printf '\nPreparando QEMU-AppImage portable...\n'
   python3 - "$TMP/qemu-meta.txt" <<'PY'
 import json, re, sys, urllib.request
 req = urllib.request.Request(
@@ -178,65 +181,40 @@ req = urllib.request.Request(
 with urllib.request.urlopen(req, timeout=30) as response:
     release = json.load(response)
 assets = release.get("assets", [])
-candidates = [a for a in assets if a.get("name","").lower().endswith(".appimage") and re.search(r"x86[_-]64|amd64", a.get("name",""), re.I)]
+candidates = [a for a in assets if a.get("name","").lower().endswith(".appimage") and re.search(r"x86[_-]64|amd64", a.get("name",""), re.I) and (a.get("digest") or "").startswith("sha256:")]
 if len(candidates) != 1:
-    raise SystemExit("No se pudo identificar una AppImage QEMU x86_64 única.")
+    raise SystemExit("No se pudo identificar una AppImage QEMU x86_64 única con SHA-256.")
 asset = candidates[0]
-digest = asset.get("digest") or ""
-if not digest.startswith("sha256:"):
-    raise SystemExit("GitHub no publicó digest SHA-256 para QEMU-AppImage; se cancela la descarga.")
+digest = asset["digest"].split(":", 1)[1]
 with open(sys.argv[1], "w", encoding="utf-8") as file:
-    file.write(asset["name"] + "\n" + asset["browser_download_url"] + "\n" + digest.split(":",1)[1] + "\n")
+    file.write(release["tag_name"] + "|" + asset["name"] + "|" + asset["browser_download_url"] + "|" + digest + "\n")
 PY
-  QEMU_URL="$(sed -n '2p' "$TMP/qemu-meta.txt")"
-  QEMU_SHA="$(sed -n '3p' "$TMP/qemu-meta.txt")"
-  QEMU_APP="$TOOLS/qemu/QEMU-x86_64.AppImage"
+  IFS='|' read -r QEMU_TAG QEMU_FILE QEMU_URL QEMU_SHA < "$TMP/qemu-meta.txt"
   curl -fL --retry 3 "$QEMU_URL" -o "$QEMU_APP.part"
   ACTUAL="$(sha256sum "$QEMU_APP.part" | awk '{print $1}')"
   [[ "$ACTUAL" == "$QEMU_SHA" ]] || fail "El SHA-256 de QEMU-AppImage no coincide con GitHub."
   mv "$QEMU_APP.part" "$QEMU_APP"
-  chmod +x "$QEMU_APP"
-  cat > "$QEMU_BIN" <<'EOF'
+  printf '%s|%s|%s\n' "$QEMU_TAG" "$QEMU_FILE" "$QEMU_SHA" > "$QEMU_META"
+fi
+IFS='|' read -r QEMU_TAG QEMU_FILE QEMU_SHA < "$QEMU_META"
+[[ -n "$QEMU_SHA" ]] || fail "La metadata de QEMU está dañada."
+ACTUAL="$(sha256sum "$QEMU_APP" | awk '{print $1}')"
+[[ "$ACTUAL" == "$QEMU_SHA" ]] || fail "El SHA-256 de QEMU-AppImage no coincide."
+chmod u+x "$QEMU_APP" 2>/dev/null || true
+cat > "$QEMU_BIN" <<'EOF'
 #!/bin/sh
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
 exec "$DIR/QEMU-x86_64.AppImage" qemu-system-x86_64 "$@"
 EOF
-  cat > "$QEMU_IMG" <<'EOF'
+cat > "$QEMU_IMG" <<'EOF'
 #!/bin/sh
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
 exec "$DIR/QEMU-x86_64.AppImage" qemu-img "$@"
 EOF
-  chmod +x "$QEMU_BIN" "$QEMU_IMG"
-else
-  printf '\nQEMU portable ya está preparado en la memoria USB.\n'
-fi
+chmod u+x "$QEMU_BIN" "$QEMU_IMG" 2>/dev/null || true
+[[ -x "$QEMU_BIN" && -x "$QEMU_IMG" ]] || fail "No se pueden ejecutar los lanzadores QEMU desde esta USB."
 "$QEMU_BIN" --version >/dev/null 2>&1 || fail "QEMU portable no arranca. Revisa compatibilidad de AppImage en este EducaAndOS."
 "$QEMU_IMG" --version >/dev/null 2>&1 || fail "qemu-img portable no arranca en este EducaAndOS."
-
-# ISO de instalación Debian estable: selección dinámica y verificación SHA-512 del directorio oficial.
-printf '\nDescargando el DVD-1 de Debian estable para poder instalarlo sin Internet y verificando SHA-512...\n'
-DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd"
-ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-DVD-1\.iso' | sort -Vu | tail -n1)"
-[[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO DVD-1 actual de Debian."
-VM_DIR="$DATA/linux-vm"
-mkdir -p "$VM_DIR"
-ISO_PATH="$VM_DIR/debian-install.iso"
-if [[ ! -f "$ISO_PATH" ]]; then
-  curl -fsSL --retry 3 "$DEBIAN_BASE/SHA512SUMS" -o "$TMP/SHA512SUMS"
-  EXPECTED="$(awk -v f="$ISO_NAME" '$2==f || $2=="*"f {print $1; exit}' "$TMP/SHA512SUMS")"
-  [[ -n "$EXPECTED" ]] || fail "La ISO elegida no figura en SHA512SUMS del servidor Debian."
-  curl -fL --retry 5 --retry-delay 2 "$DEBIAN_BASE/$ISO_NAME" -o "$ISO_PATH.part"
-  ACTUAL="$(sha512sum "$ISO_PATH.part" | awk '{print $1}')"
-  [[ "$ACTUAL" == "$EXPECTED" ]] || fail "La suma SHA-512 de Debian no coincide."
-  mv "$ISO_PATH.part" "$ISO_PATH"
-else
-  printf 'Ya existe una ISO Debian en data/linux-vm.\n'
-fi
-DISK_PATH="$VM_DIR/debian.qcow2"
-if [[ ! -f "$DISK_PATH" ]]; then
-  printf 'Creando disco qcow2 dinámico de 32 GB (no reserva 32 GB de golpe)...\n'
-  "$TOOLS/qemu/qemu-img" create -f qcow2 "$DISK_PATH" 32G
-fi
 
 "$LLAMA_BIN" --version >/dev/null 2>&1 || fail "El binario llama-server no arranca en este sistema. Revisa compatibilidad de CPU o bibliotecas."
 printf '\nPREPARACIÓN COMPLETADA.\n'
