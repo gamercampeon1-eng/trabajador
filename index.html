@@ -18,24 +18,62 @@
       <button class="nav-item" data-view="files"><span>▤</span> Archivos</button>
       <div class="nav-label tools-label">HERRAMIENTAS</div>
       <button class="nav-item" data-view="robotics"><span>⌘</span> Robótica</button>
-      <button class="nav-item" data-view="computer"><span>▣</span> Ordenador virtual</button>
+      <button class="nav-item" data-view="computer"><span>▣</span> Ordenador Linux</button>
+      <button class="nav-item" data-view="moodle"><span>✦</span> Ayudante Moodle</button>
       <div class="sidebar-bottom"><div class="connection"><i></i><span><b>Entorno remoto</b><small>No conectado</small></span></div><p>Versión inicial · modo local</p></div>
     </aside>
     <main class="main">
       <header class="topbar"><div class="crumb">Trabajodor <span>/</span> <b id="crumb-current">Mi espacio</b></div><div class="top-actions"><span class="mode-pill">● Modo demostración</span><button class="avatar" aria-label="Perfil">U</button></div></header>
       <section class="content">
-        <div class="welcome"><div><p class="eyebrow">TU ESPACIO DE TRABAJO</p><h1 id="page-title">¿Qué vamos a construir hoy?</h1><p class="subhead">Organiza tus tareas y prepara tu entorno de robótica desde el navegador.</p></div><span class="date-chip">PRIMERA VERSIÓN</span></div>
-        <div class="status-banner"><span class="status-icon">!</span><div><b>El ordenador virtual todavía no está conectado</b><p>Esta interfaz ya funciona en el navegador. Para ejecutar programas en una máquina remota hará falta configurar un servidor seguro.</p></div><button id="status-details" class="text-button">Ver estado</button></div>
-        <div class="section-heading"><h2>Tu espacio</h2><span>Accesos rápidos</span></div>
-        <div class="quick-grid">
+        <div class="welcome" data-home-view><div><p class="eyebrow">TU ESPACIO DE TRABAJO</p><h1 id="page-title">¿Qué vamos a construir hoy?</h1><p class="subhead">Organiza tus tareas y prepara tu entorno de robótica desde el navegador.</p></div><span class="date-chip">PRIMERA VERSIÓN</span></div>
+        <div class="status-banner" data-home-view><span class="status-icon">!</span><div><b>El ordenador virtual todavía no está conectado</b><p>Esta interfaz ya funciona en el navegador. Para ejecutar programas en una máquina remota hará falta configurar un servidor seguro.</p></div><button id="status-details" class="text-button">Ver estado</button></div>
+        <div class="section-heading" data-home-view><h2>Tu espacio</h2><span>Accesos rápidos</span></div>
+        <div class="quick-grid" data-home-view>
           <button class="quick-card" data-view="tasks"><span class="tile-icon violet">☷</span><b>Mis tareas</b><small>Planifica lo que quieres hacer</small><span class="card-arrow">↗</span></button>
           <button class="quick-card" data-view="robotics"><span class="tile-icon blue">⌘</span><b>Robótica</b><small>Prepara proyectos y prácticas</small><span class="card-arrow">↗</span></button>
           <button class="quick-card" data-view="computer"><span class="tile-icon green">▣</span><b>Ordenador virtual</b><small>Estado y conexión del entorno</small><span class="card-arrow">↗</span></button>
         </div>
-        <div class="work-grid">
+        <div class="work-grid" data-home-view>
           <section class="panel task-panel" id="task-panel"><div class="panel-heading"><div><h2>Lista de tareas</h2><p id="task-summary" aria-live="polite">0 pendientes · 0 completadas</p></div><div class="task-actions"><button id="clear-completed" class="small-button" hidden>Limpiar completadas</button><button id="add-task" class="small-button">＋ Añadir</button></div></div><form id="task-form" class="task-form" hidden><input id="task-input" maxlength="120" placeholder="Escribe una tarea…" aria-label="Nueva tarea" required><button type="submit">Guardar</button></form><ul id="task-list" class="task-list"><li class="empty-state">Todavía no hay tareas. Añade la primera.</li></ul></section>
           <section class="panel assistant-panel"><div class="panel-heading"><div><h2>Asistente de trabajo</h2><p>Una ayuda para organizar el siguiente paso.</p></div><span class="assistant-dot"></span></div><div id="chat-log" class="chat-log" aria-live="polite"><div class="message assistant-message">¡Hola! Puedo ayudarte a dividir un proyecto en pasos. En esta versión el chat es una demostración: aún no está conectado a un modelo de IA.</div></div><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="500" placeholder="Escribe una idea o una tarea…" aria-label="Mensaje" required><button type="submit" aria-label="Enviar mensaje">↑</button></form><p class="fine-print">No se envía nada a un servidor en esta versión.</p></section>
         </div>
+        <section id="vm-view" class="feature-view" hidden aria-labelledby="vm-title">
+          <div class="feature-heading"><div><p class="eyebrow">ENTORNO LOCAL</p><h2 id="vm-title">Ordenador Linux virtual</h2><p class="subhead">Debian XFCE ejecutándose en este PC, con disco persistente.</p></div><span id="vm-status" class="status-label">Comprobando…</span></div>
+          <div class="feature-toolbar">
+            <button id="vm-start" class="primary-button">▶ Iniciar Linux</button>
+            <button id="vm-stop" class="secondary-button" disabled>■ Apagar Linux</button>
+            <button id="vm-refresh" class="secondary-button">Actualizar estado</button>
+            <button id="vm-installed" class="secondary-button" hidden>Ya instalé Debian</button>
+          </div>
+          <p id="vm-help" class="feature-help">La primera vez, ejecuta PREPARAR_LINUX.bat y después INICIAR_TRABAJODOR.bat. En el instalador selecciona el escritorio XFCE.</p>
+          <div id="vm-screen-wrap" class="vm-screen-wrap">
+            <div id="vm-placeholder" class="vm-placeholder"><span class="vm-placeholder-icon">▣</span><b>El escritorio Linux aparecerá aquí</b><span>Inicia la máquina virtual para conectar el teclado, ratón y pantalla.</span></div>
+            <div id="vm-screen" class="vm-screen" aria-label="Escritorio Linux"></div>
+          </div>
+          <div class="vm-foot"><span id="vm-resources">RAM: — · CPU: — · Disco virtual: —</span><span>Conexión solo local · 127.0.0.1</span></div>
+          <a class="doc-link" href="docs/LOCAL_LINUX_VM.md" target="_blank" rel="noopener">Ver guía de instalación y solución de problemas</a>
+        </section>
+
+        <section id="moodle-view" class="feature-view" hidden aria-labelledby="moodle-title">
+          <div class="feature-heading"><div><p class="eyebrow">ASISTENTE ACADÉMICO LOCAL</p><h2 id="moodle-title">Ayudante de Moodle</h2><p class="subhead">Lee actividades y prepara borradores con tu modelo local de Ollama.</p></div><span id="ollama-status" class="status-label">Comprobando IA…</span></div>
+          <div class="moodle-connect panel">
+            <div class="panel-heading"><div><h3>Conectar Moodle</h3><p>Usa un token de servicio web HTTPS. No se guarda al cerrar Trabajodor.</p></div><span id="moodle-status" class="status-label">Desconectado</span></div>
+            <div class="connect-grid"><label>Dirección de Moodle<input id="moodle-url" type="url" placeholder="https://tu-centro.es/moodle" autocomplete="url"></label><label>Token de servicio web<input id="moodle-token" type="password" placeholder="Token REST de Moodle" autocomplete="off"></label></div>
+            <div class="feature-toolbar"><button id="moodle-connect" class="primary-button">Conectar</button><button id="moodle-disconnect" class="secondary-button" disabled>Desconectar</button><button id="moodle-load" class="secondary-button" disabled>Actualizar actividades</button></div>
+            <p id="moodle-message" class="feature-help">El administrador del centro debe habilitar los servicios web REST para que se puedan leer las actividades.</p>
+          </div>
+          <div class="panel assignment-panel">
+            <div class="panel-heading"><div><h3>Actividad</h3><p>Elige una tarea de Moodle o pega el enunciado manualmente.</p></div></div>
+            <label>Actividades disponibles<select id="moodle-assignments" disabled><option value="">Conecta Moodle para cargar actividades</option></select></label>
+            <p id="moodle-assignment-info" class="assignment-info">Todavía no hay ninguna actividad seleccionada.</p>
+            <label for="agent-task">Enunciado o información adicional</label>
+            <textarea id="agent-task" rows="6" maxlength="24000" placeholder="Pega aquí el enunciado, las preguntas y los materiales si no conectas Moodle…"></textarea>
+            <div class="agent-controls"><label>Modelo local<input id="agent-model" value="qwen3:8b" maxlength="100"></label><button id="agent-generate" class="primary-button">✦ Preparar trabajo</button></div>
+            <p class="fine-print">El modelo trabaja en tu PC. La primera respuesta puede tardar mientras carga Qwen. No se envían tareas ni se pulsan botones de entrega.</p>
+          </div>
+          <div class="panel draft-panel"><div class="panel-heading"><div><h3>Borrador del trabajo</h3><p>Revísalo, comprueba los pasos y edítalo antes de usarlo.</p></div><div class="task-actions"><button id="agent-copy" class="small-button" disabled>Copiar</button><button id="agent-download" class="small-button" disabled>Descargar .md</button></div></div><pre id="agent-output" class="agent-output">Tu borrador aparecerá aquí.</pre></div>
+          <p class="academic-note">Trabajodor puede ayudarte a resolver y comprender las actividades. Tú revisas el trabajo y realizas personalmente la entrega en Moodle.</p>
+        </section>
         <footer>Trabajodor <span>·</span> Construido por etapas, con seguridad primero.</footer>
       </section>
     </main>
