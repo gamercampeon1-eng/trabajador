@@ -12,6 +12,9 @@ fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 [[ -d "$ROOT/node_modules/@novnc/novnc" ]] || fail "Falta noVNC. Ejecuta bash PREPARAR_EDUCAANDOS.sh."
 
 mkdir -p "$ROOT/data"
+if [[ -f "$LOG" && "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 2097152 ]]; then
+  mv -f "$LOG" "$LOG.1"
+fi
 export PATH="$ROOT/tools/node:$PATH"
 export TRABAJODOR_VM_RAM_MB="${TRABAJODOR_VM_RAM_MB:-3072}"
 export TRABAJODOR_VM_CPUS="${TRABAJODOR_VM_CPUS:-2}"
