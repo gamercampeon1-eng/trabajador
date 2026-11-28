@@ -57,6 +57,12 @@ byId("status-details").addEventListener("click", () => {
 });
 byId("close-dialog").addEventListener("click", () => byId("status-dialog").close());
 
+byId("clear-completed").addEventListener("click", () => {
+  tasks = tasks.filter((task) => !task.done);
+  saveTasks(tasks);
+  renderTasks();
+});
+
 byId("add-task").addEventListener("click", () => {
   const form = byId("task-form");
   form.hidden = !form.hidden;
@@ -88,6 +94,7 @@ function renderTasks() {
   const completed = tasks.filter((task) => task.done).length;
   const pending = tasks.length - completed;
   byId("task-summary").textContent = `${pending} pendiente${pending === 1 ? "" : "s"} · ${completed} completada${completed === 1 ? "" : "s"}`;
+  byId("clear-completed").hidden = completed === 0;
   const list = byId("task-list");
   list.replaceChildren();
   if (!tasks.length) {
