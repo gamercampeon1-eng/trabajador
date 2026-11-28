@@ -213,7 +213,8 @@ export class VmManager {
       const detail = await fs.readFile(this.logPath, "utf8").catch(() => "");
       throw new Error(detail.slice(-1500) || "QEMU se cerró al iniciar.");
     }
-    throw new Error("QEMU arrancó, pero el escritorio VNC no respondió. Revisa data/linux-vm/qemu.log.");
+    await this.forceStop();
+    throw new Error("QEMU arrancó, pero el escritorio VNC no respondió. Se ha detenido para evitar dejar la VM ejecutándose en segundo plano. Revisa data/linux-vm/qemu.log.");
   }
 
   async stop() {
