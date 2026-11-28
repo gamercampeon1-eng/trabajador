@@ -10,14 +10,14 @@ import { MoodleConnector, generateAssignmentDraft, ollamaStatus } from "./moodle
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HOST = "127.0.0.1";
-const PORT = Math.min(65535, Math.max(1024, Number(process.env.TRABAJODOR_PORT) || 4179));
+const PORT = 4179;
 const ORIGIN = `http://${HOST}:${PORT}`;
 const BODY_LIMIT = 512 * 1024;
 const SESSION = crypto.randomBytes(32).toString("base64url");
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".md": "text/markdown; charset=utf-8",
   ".woff": "font/woff", ".woff2": "font/woff2",
 };
 const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "linux-vm") });
@@ -49,10 +49,11 @@ function checkLocal(req) {
   return isLoopback(req.socket.remoteAddress)
     && req.headers.host === `${HOST}:${PORT}`;
 }
+function hasLocalSession(req) {
+  return String(req.headers.cookie || "").split(";").some((part) => part.trim() === `trabajodor_local=${SESSION}`);
+}
 function checkAction(req) {
-  return checkLocal(req)
-    && req.headers.origin === ORIGIN
-    && String(req.headers.cookie || "").split(";").some((part) => part.trim() === `trabajodor_local=${SESSION}`);
+  return checkLocal(req) && req.headers.origin === ORIGIN && hasLocalSession(req);
 }
 async function readJson(req) {
   const type = String(req.headers["content-type"] || "").toLowerCase();
@@ -124,6 +125,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/vm/installed" && req.method === "POST") return send(res, 200, await vm.markInstalled());
 
     if (url.pathname === "/api/vm/ticket" && req.method === "GET") {
+      if (!hasLocalSession(req)) return reject(res, 403, "Abre Trabajodor desde la dirección local para crear una conexión.");
       const vncPort = vm.getVncPort();
       if (!vncPort) return reject(res, 409, "El ordenador Linux no está encendido.");
       const ticket = crypto.randomBytes(24).toString("base64url");
