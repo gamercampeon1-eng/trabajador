@@ -1,5 +1,8 @@
 const byId = (id) => document.getElementById(id);
 const TASKS_KEY = "trabajodor.tasks.v1";
+const MAX_TASKS = 500;
+const MAX_TASK_TITLE = 120;
+let storageAvailable = true;
 
 const views = {
   workspace: ["Mi espacio", "¿Qué vamos a construir hoy?"],
@@ -72,10 +75,14 @@ byId("add-task").addEventListener("click", () => {
 function readTasks() {
   try {
     const parsed = JSON.parse(localStorage.getItem(TASKS_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed.filter((task) =>
-      task && typeof task.title === "string" && typeof task.done === "boolean"
-    ) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((task) => task && typeof task.title === "string" && typeof task.done === "boolean")
+      .slice(0, MAX_TASKS)
+      .map((task) => ({ title: task.title.trim().slice(0, MAX_TASK_TITLE), done: task.done }))
+      .filter((task) => task.title.length > 0);
   } catch {
+    storageAvailable = false;
     return [];
   }
 }
@@ -83,8 +90,10 @@ function readTasks() {
 function saveTasks(tasks) {
   try {
     localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    storageAvailable = true;
     return true;
   } catch {
+    storageAvailable = false;
     return false;
   }
 }
@@ -93,7 +102,8 @@ let tasks = readTasks();
 function renderTasks() {
   const completed = tasks.filter((task) => task.done).length;
   const pending = tasks.length - completed;
-  byId("task-summary").textContent = `${pending} pendiente${pending === 1 ? "" : "s"} · ${completed} completada${completed === 1 ? "" : "s"}`;
+  const summary = `${pending} pendiente${pending === 1 ? "" : "s"} · ${completed} completada${completed === 1 ? "" : "s"}`;
+  byId("task-summary").textContent = storageAvailable ? summary : `${summary} · No se pudo guardar en este navegador`;
   byId("clear-completed").hidden = completed === 0;
   const list = byId("task-list");
   list.replaceChildren();
@@ -139,7 +149,13 @@ byId("task-form").addEventListener("submit", (event) => {
   const input = byId("task-input");
   const title = input.value.trim();
   if (!title) return;
-  tasks.push({ title, done: false });
+  if (tasks.length >= MAX_TASKS) {
+    input.setCustomValidity(`Máximo ${MAX_TASKS} tareas para mantener la app ligera.`);
+    input.reportValidity();
+    input.setCustomValidity("");
+    return;
+  }
+  tasks.push({ title: title.slice(0, MAX_TASK_TITLE), done: false });
   saveTasks(tasks);
   renderTasks();
   input.value = "";
