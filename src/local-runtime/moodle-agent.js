@@ -159,18 +159,11 @@ export class MoodleConnector {
   }
 }
 
-export async function ollamaStatus({ baseUrl = "http://127.0.0.1:11434" } = {}) {
-  try {
-    const response = await fetch(new URL("/api/tags", baseUrl), { signal: AbortSignal.timeout(2500) });
-    if (!response.ok) return { available: false, models: [], reason: `Ollama respondió HTTP ${response.status}.` };
-    const data = await response.json();
-    return { available: true, models: (data.models || []).map((item) => item.name).filter(Boolean) };
-  } catch {
-    return { available: false, models: [], reason: "Ollama no responde en este PC. Inicia Ollama para usar el agente local." };
-  }
+export async function ollamaStatus() {
+  return { available: false, models: [], reason: "Este entorno usa llama.cpp portable; Ollama no es necesario." };
 }
 
-export async function generateAssignmentDraft({ task, assignment, model = "qwen3:8b", baseUrl = "http://127.0.0.1:11434" }) {
+export async function generateAssignmentDraft({ task, assignment, model = "qwen3:8b", baseUrl = "http://127.0.0.1:11435/v1" }) {
   const description = [assignment?.intro || "", String(task || "")]
     .map((item) => item.trim()).filter(Boolean).join("\n\nInformación adicional del estudiante:\n");
   if (description.length < 10) throw new Error("Pega el enunciado o selecciona una actividad de Moodle.");
@@ -192,24 +185,59 @@ export async function generateAssignmentDraft({ task, assignment, model = "qwen3
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 180000);
   try {
-    const response = await fetch(new URL("/api/chat", baseUrl), {
+    const response = await fetch(new URL("/chat/completions", baseUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model,
+        model: "Qwen3-4B-Q4_K_M",
         stream: false,
         messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-        options: { temperature: 0.25, num_ctx: 8192 },
+        temperature: 0.25,
+        max_tokens: 4096,
       }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Ollama respondió HTTP ${response.status}. Comprueba que tienes descargado el modelo ${model}.`);
     const data = await response.json();
-    const answer = String(data?.message?.content || "").trim();
+    const answer = String(data?.choices?.[0]?.message?.content || data?.message?.content || "").trim();
     if (!answer) throw new Error("El modelo no devolvió una respuesta.");
-    return { model, answer, done: true };
+    return { model: "Qwen3-4B-Q4_K_M", answer, done: true };
   } catch (error) {
     if (error.name === "AbortError") throw new Error("El modelo ha tardado demasiado. Prueba otra vez o usa un modelo más pequeño.");
+    throw error;
+  } finally { clearTimeout(timeout); }
+}
+
+
+export async function chatWithLocalModel({ messages, baseUrl = "http://127.0.0.1:11435/v1" }) {
+  if (!Array.isArray(messages) || messages.length < 1 || messages.length > 16) {
+    throw new Error("La conversación debe contener entre 1 y 16 mensajes.");
+  }
+  const clean = messages.map((message) => {
+    if (!message || !["user", "assistant"].includes(message.role) || typeof message.content !== "string") {
+      throw new Error("Formato de conversación no válido.");
+    }
+    const content = message.content.trim();
+    if (!content || content.length > 6000) throw new Error("Cada mensaje debe tener texto y no superar 6.000 caracteres.");
+    return { role: message.role, content };
+  });
+  const system = "Eres el asistente de Trabajodor, un tutor educativo en español. Explica claramente, muestra los pasos de los ejercicios, no inventes fuentes ni datos y ayuda al estudiante a comprender el resultado. No afirmes que has entregado tareas ni que has accedido a Moodle si no lo has hecho.";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120000);
+  try {
+    const response = await fetch(new URL("/chat/completions", baseUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "Qwen3-4B-Q4_K_M", stream: false, messages: [{ role: "system", content: system }, ...clean], temperature: 0.35, max_tokens: 2048 }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("El motor local respondió HTTP " + response.status + ".");
+    const data = await response.json();
+    const answer = String(data?.choices?.[0]?.message?.content || "").trim();
+    if (!answer) throw new Error("El modelo no devolvió una respuesta.");
+    return { model: "Qwen3-4B-Q4_K_M", answer };
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("El modelo local ha tardado demasiado en responder.");
     throw error;
   } finally { clearTimeout(timeout); }
 }
