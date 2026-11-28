@@ -167,6 +167,31 @@ EOF
   printf 'QEMU portable preparado. El empaquetado AppImage procede de un proyecto comunitario.\n'
 fi
 
+# ISO de instalación Debian estable: selección dinámica y verificación SHA-512 del directorio oficial.
+printf '\\nDescargando la ISO netinst de Debian estable y verificando SHA-512...\\n'
+DEBIAN_BASE="https://cdimage.debian.org/debian-cd/current/amd64/iso-cd"
+ISO_NAME="$(curl -fsSL --retry 3 "$DEBIAN_BASE/" | grep -oE 'debian-[0-9.]+-amd64-netinst\\.iso' | sort -Vu | tail -n1)"
+[[ -n "$ISO_NAME" ]] || fail "No se pudo identificar la ISO netinst actual de Debian."
+VM_DIR="$DATA/linux-vm"
+mkdir -p "$VM_DIR"
+ISO_PATH="$VM_DIR/debian-netinst.iso"
+if [[ ! -f "$ISO_PATH" ]]; then
+  curl -fsSL --retry 3 "$DEBIAN_BASE/SHA512SUMS" -o "$TMP/SHA512SUMS"
+  EXPECTED="$(awk -v f="$ISO_NAME" '$2==f || $2=="*"f {print $1; exit}' "$TMP/SHA512SUMS")"
+  [[ -n "$EXPECTED" ]] || fail "La ISO elegida no figura en SHA512SUMS del servidor Debian."
+  curl -fL --retry 5 --retry-delay 2 "$DEBIAN_BASE/$ISO_NAME" -o "$ISO_PATH.part"
+  ACTUAL="$(sha512sum "$ISO_PATH.part" | awk '{print $1}')"
+  [[ "$ACTUAL" == "$EXPECTED" ]] || fail "La suma SHA-512 de Debian no coincide."
+  mv "$ISO_PATH.part" "$ISO_PATH"
+else
+  printf 'Ya existe una ISO Debian en data/linux-vm.\\n'
+fi
+DISK_PATH="$VM_DIR/debian.qcow2"
+if [[ ! -f "$DISK_PATH" ]]; then
+  printf 'Creando disco qcow2 dinámico de 32 GB (no reserva 32 GB de golpe)...\\n'
+  "$TOOLS/qemu/qemu-img" create -f qcow2 "$DISK_PATH" 32G
+fi
+
 "$LLAMA_BIN" --version >/dev/null 2>&1 || fail "El binario llama-server no arranca en este sistema. Revisa compatibilidad de CPU o bibliotecas."
 printf '\nPREPARACIÓN COMPLETADA.\n'
 printf 'IA portable: Qwen3 4B Q4_K_M (2,5 GB).\n'
