@@ -85,6 +85,9 @@ function saveTasks(tasks) {
 
 let tasks = readTasks();
 function renderTasks() {
+  const completed = tasks.filter((task) => task.done).length;
+  const pending = tasks.length - completed;
+  byId("task-summary").textContent = `${pending} pendiente${pending === 1 ? "" : "s"} · ${completed} completada${completed === 1 ? "" : "s"}`;
   const list = byId("task-list");
   list.replaceChildren();
   if (!tasks.length) {
