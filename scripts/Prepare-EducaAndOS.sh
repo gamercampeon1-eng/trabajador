@@ -53,38 +53,49 @@ printf '\n=== TRABAJODOR · PREPARACIÓN PORTABLE PARA EDUCAANDOS ===\n'
 printf 'USB: %s\n' "$ROOT"
 printf 'Espacio libre: %s GB\n' "$((FREE_KB / 1024 / 1024))"
 
-# Node.js: instalar dependencias en TMP (filesystem Linux) y copiar solo el binario portable a USB.
+# Node.js: extraer en el TMP Linux y copiar un único ejecutable a la USB.
+CACHE="$TOOLS/cache"
+mkdir -p "$CACHE"
 NODE_DIR="$TOOLS/node"
 NODE_EXE="$NODE_DIR/node"
+NODE_ARCHIVE="$CACHE/node-linux.tar.xz"
+NODE_META="$CACHE/node-linux.meta"
 mkdir -p "$NODE_DIR"
-if [[ ! -x "$NODE_EXE" ]] || ! "$NODE_EXE" --version >/dev/null 2>&1 || [[ ! -d "$ROOT/node_modules/ws" || ! -d "$ROOT/node_modules/@novnc/novnc" ]]; then
-  printf '\n[1/4] Preparando Node.js portable y las dependencias en la USB...\n'
-  rm -rf "$TMP/node" "$TMP/node.tar.xz"
-  mkdir -p "$TMP/node"
+if [[ ! -f "$NODE_ARCHIVE" || ! -f "$NODE_META" ]]; then
+  printf '\nPreparando caché de Node.js desde nodejs.org...\n'
   curl -fsSL --retry 3 https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt -o "$TMP/node-SHASUMS256.txt"
-  NODE_FILE="$(awk '$2 ~ /^node-v24[.].*-linux-x64[.]tar[.]xz$/ {print $2}' "$TMP/node-SHASUMS256.txt" | tail -n1 | sed 's/^\*//')"
+  NODE_FILE="$(awk '$2 ~ /^node-v24[.].*-linux-x64[.]tar[.]xz$/ {print $2}' "$TMP/node-SHASUMS256.txt" | tail -n1)"
   [[ -n "$NODE_FILE" ]] || fail "No se encontró el paquete Linux x64 de Node 24."
-  NODE_VERSION="${NODE_FILE#node-}"
-  NODE_VERSION="${NODE_VERSION%-linux-x64.tar.xz}"
-  curl -fL --retry 3 "https://nodejs.org/dist/$NODE_VERSION/$NODE_FILE" -o "$TMP/node.tar.xz"
+  NODE_VERSION="$(printf '%s' "$NODE_FILE" | sed 's/^node-//; s/-linux-x64.*$//')"
   EXPECTED="$(awk -v f="$NODE_FILE" '$2==f || $2=="*"f {print $1; exit}' "$TMP/node-SHASUMS256.txt")"
-  ACTUAL="$(sha256sum "$TMP/node.tar.xz" | awk '{print $1}')"
-  [[ -n "$EXPECTED" && "$EXPECTED" == "$ACTUAL" ]] || fail "No coincide el SHA-256 de Node.js."
-  tar -xJf "$TMP/node.tar.xz" -C "$TMP/node"
-  NODE_EXTRACT="$TMP/node/node-$NODE_VERSION-linux-x64"
-  [[ -x "$NODE_EXTRACT/bin/node" && -f "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" ]] || fail "El paquete portable de Node/npm está incompleto."
-  printf '\n[2/4] Instalando noVNC y WebSocket dentro de la USB...\n'
-  export PATH="$NODE_EXTRACT/bin:$PATH"
-  export npm_config_cache="$TOOLS/npm-cache"
-  "$NODE_EXTRACT/bin/node" "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" install --prefix "$ROOT" --omit=dev --no-audit --no-fund --no-progress
-  cp "$NODE_EXTRACT/bin/node" "$NODE_EXE"
-  chmod u+x "$NODE_EXE"
-  "$NODE_EXE" --version >/dev/null 2>&1 || fail "El binario Node.js no se puede ejecutar desde la USB."
-else
-  printf '\n[1/4] Node.js portable y dependencias ya preparados.\n'
+  [[ -n "$EXPECTED" ]] || fail "No aparece Node.js en SHASUMS256.txt."
+  curl -fL --retry 3 "https://nodejs.org/dist/$NODE_VERSION/$NODE_FILE" -o "$NODE_ARCHIVE.part"
+  ACTUAL="$(sha256sum "$NODE_ARCHIVE.part" | awk '{print $1}')"
+  [[ "$ACTUAL" == "$EXPECTED" ]] || fail "No coincide el SHA-256 de Node.js."
+  mv "$NODE_ARCHIVE.part" "$NODE_ARCHIVE"
+  printf '%s|%s|%s\n' "$NODE_VERSION" "$NODE_FILE" "$EXPECTED" > "$NODE_META"
 fi
+IFS='|' read -r NODE_VERSION NODE_FILE NODE_SHA < "$NODE_META"
+[[ -n "$NODE_VERSION" && -n "$NODE_FILE" && -n "$NODE_SHA" ]] || fail "La metadata de Node.js está dañada."
+ACTUAL="$(sha256sum "$NODE_ARCHIVE" | awk '{print $1}')"
+[[ "$ACTUAL" == "$NODE_SHA" ]] || fail "El SHA-256 del archivo Node.js cacheado no coincide."
+rm -rf "$TMP/node"
+mkdir -p "$TMP/node"
+tar -xJf "$NODE_ARCHIVE" -C "$TMP/node"
+NODE_EXTRACT="$TMP/node/node-$NODE_VERSION-linux-x64"
+[[ -x "$NODE_EXTRACT/bin/node" && -f "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" ]] || fail "El paquete portable de Node/npm está incompleto."
+if [[ ! -d "$ROOT/node_modules/ws" || ! -d "$ROOT/node_modules/@novnc/novnc" ]]; then
+  printf '\nInstalando las dependencias JavaScript en la USB...\n'
+  export npm_config_cache="$TOOLS/npm-cache"
+  if ! "$NODE_EXTRACT/bin/node" "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" install --prefix "$ROOT" --offline --omit=dev --no-audit --no-fund --no-progress; then
+    printf 'La caché npm no contiene todos los paquetes; probando el registro npm si hay Internet...\n'
+    "$NODE_EXTRACT/bin/node" "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" install --prefix "$ROOT" --omit=dev --no-audit --no-fund --no-progress || fail "No se pudieron instalar ws y noVNC. Ejecuta PREPARAR_USB_WINDOWS.bat en tu PC con Internet."
+  fi
+fi
+cp "$NODE_EXTRACT/bin/node" "$NODE_EXE"
+chmod u+x "$NODE_EXE" 2>/dev/null || true
+"$NODE_EXE" --version >/dev/null 2>&1 || fail "El binario Node.js no se puede ejecutar desde la USB."
 export PATH="$NODE_DIR:$PATH"
-export npm_config_cache="$TOOLS/npm-cache"
 # llama.cpp: binario CPU oficial de la última release estable; requiere un digest SHA-256 publicado por GitHub.
 LLAMA_DIR="$TOOLS/llama"
 LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -print -quit 2>/dev/null || true)"
