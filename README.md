@@ -53,7 +53,7 @@ El disco `data/linux-vm/debian.qcow2` tiene 32 GB virtuales y crece según se us
 - Moodle se conecta mediante HTTPS y un token de servicio web. El administrador del centro debe habilitar REST y permitir las funciones de consulta necesarias.
 - Si Moodle no permite la API, puedes pegar el enunciado manualmente.
 - La primera versión importa actividades tipo Tarea; los adjuntos se identifican por nombre, pero aún no se descargan ni analizan sus contenidos.
-- El agente prepara borradores y explica los pasos. **No pulsa «Entregar», no envía actividades ni cambia calificaciones.** Revisa el resultado y realiza tú mismo la entrega.
+- El agente puede preparar una actividad o procesar en serie las tareas devueltas por Moodle, ordenadas por fecha de entrega. Cada borrador se guarda como Markdown en `data/moodle-drafts/` dentro de la USB. **No pulsa «Entregar», no envía actividades ni cambia calificaciones.** Revisa el resultado y realiza tú mismo la entrega.
 
 ## Seguridad y privacidad
 
