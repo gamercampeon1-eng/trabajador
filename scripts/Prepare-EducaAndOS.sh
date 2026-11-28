@@ -15,6 +15,16 @@ for tool in curl python3 tar sha256sum sha512sum find; do need "$tool"; done
 ARCH="$(uname -m)"
 [[ "$ARCH" == "x86_64" ]] || fail "Esta preparación automática necesita EducaAndOS de 64 bits x86_64. Arquitectura detectada: $ARCH."
 [[ -w "$ROOT" ]] || fail "No se puede escribir en la memoria USB. Comprueba que está montada con permisos de escritura."
+# FAT32 limita archivos individuales a 4 GB; noexec es una política del sistema del aula.
+if command -v findmnt >/dev/null 2>&1; then
+  read -r FS_TYPE FS_OPTIONS < <(findmnt -n -o FSTYPE,OPTIONS --target "$ROOT" | awk '{print $1, $2}')
+  case "$FS_TYPE" in
+    vfat|fat|msdos) fail "USB FAT32 incompatible: usa exFAT, NTFS o ext4 para archivos de más de 4 GB." ;;
+  esac
+  case ",$FS_OPTIONS," in
+    *,noexec,*) fail "La USB está montada con noexec. El centro bloquea la ejecución desde esta unidad; no se intentará eludirlo." ;;
+  esac
+fi
 
 FREE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
 (( FREE_KB >= 12000000 )) || fail "Necesitas al menos 12 GB libres para preparar modelo, motor e ISO. La USB no tiene espacio suficiente."
