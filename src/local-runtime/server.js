@@ -105,6 +105,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === "/api/health" && req.method === "GET") return send(res, 200, { ok: true, localOnly: true });
 
+    if (url.pathname.startsWith("/api/") && !hasLocalSession(req)) {
+      return reject(res, 403, "Abre Trabajodor desde la dirección local para acceder a los datos de esta sesión.");
+    }
+
     if (url.pathname === "/api/vm/status" && req.method === "GET") return send(res, 200, await vm.status());
     if (url.pathname === "/api/llm/status" && req.method === "GET") return send(res, 200, await modelManager.status());
 
