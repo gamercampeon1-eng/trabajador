@@ -20,10 +20,10 @@
       <button class="nav-item" data-view="robotics"><span>⌘</span> Robótica</button>
       <button class="nav-item" data-view="computer"><span>▣</span> Ordenador Linux</button>
       <button class="nav-item" data-view="moodle"><span>✦</span> Ayudante Moodle</button>
-      <div class="sidebar-bottom"><div class="connection"><i></i><span><b>Entorno remoto</b><small>No conectado</small></span></div><p>Versión inicial · modo local</p></div>
+      <div class="sidebar-bottom"><div class="connection"><i></i><span><b>Entorno local</b><small>Solo en este equipo</small></span></div><p>USB portable · sin nube obligatoria</p></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="crumb">Trabajodor <span>/</span> <b id="crumb-current">Mi espacio</b></div><div class="top-actions"><span class="mode-pill">● Modo demostración</span><button class="avatar" aria-label="Perfil">U</button></div></header>
+      <header class="topbar"><div class="crumb">Trabajodor <span>/</span> <b id="crumb-current">Mi espacio</b></div><div class="top-actions"><span class="mode-pill">● Modo local</span><button class="avatar" aria-label="Perfil">U</button></div></header>
       <section class="content">
         <div class="welcome" data-home-view><div><p class="eyebrow">TU ESPACIO DE TRABAJO</p><h1 id="page-title">¿Qué vamos a construir hoy?</h1><p class="subhead">Organiza tus tareas y prepara tu entorno de robótica desde el navegador.</p></div><span class="date-chip">PRIMERA VERSIÓN</span></div>
         <div class="status-banner" data-home-view><span class="status-icon">!</span><div><b>Tu ordenador Linux local está preparado para configurarse</b><p>Trabajodor puede ejecutar Debian en este PC. Enciéndelo desde «Ordenador Linux»; no depende de un servidor en la nube.</p></div><button id="status-details" class="text-button">Ver estado</button></div>
@@ -35,7 +35,7 @@
         </div>
         <div class="work-grid" data-home-view>
           <section class="panel task-panel" id="task-panel"><div class="panel-heading"><div><h2>Lista de tareas</h2><p id="task-summary" aria-live="polite">0 pendientes · 0 completadas</p></div><div class="task-actions"><button id="clear-completed" class="small-button" hidden>Limpiar completadas</button><button id="add-task" class="small-button">＋ Añadir</button></div></div><form id="task-form" class="task-form" hidden><input id="task-input" maxlength="120" placeholder="Escribe una tarea…" aria-label="Nueva tarea" required><button type="submit">Guardar</button></form><ul id="task-list" class="task-list"><li class="empty-state">Todavía no hay tareas. Añade la primera.</li></ul></section>
-          <section class="panel assistant-panel"><div class="panel-heading"><div><h2>Asistente de trabajo</h2><p>Una ayuda para organizar el siguiente paso.</p></div><span class="assistant-dot"></span></div><div id="chat-log" class="chat-log" aria-live="polite"><div class="message assistant-message">¡Hola! Puedo ayudarte a dividir un proyecto en pasos. En esta versión el chat es una demostración: aún no está conectado a un modelo de IA.</div></div><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="500" placeholder="Escribe una idea o una tarea…" aria-label="Mensaje" required><button type="submit" aria-label="Enviar mensaje">↑</button></form><p class="fine-print">No se envía nada a un servidor en esta versión.</p></section>
+          <section class="panel assistant-panel"><div class="panel-heading"><div><h2>Asistente de trabajo</h2><p>Una ayuda para organizar el siguiente paso.</p></div><span class="assistant-dot"></span></div><div id="chat-log" class="chat-log" aria-live="polite"><div class="message assistant-message">¡Hola! Puedo ayudarte a dividir un proyecto en pasos. El asistente local se activa al enviar tu primer mensaje. No necesita Ollama.</div></div><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="500" placeholder="Escribe una idea o una tarea…" aria-label="Mensaje" required><button type="submit" aria-label="Enviar mensaje">↑</button></form><p class="fine-print">El modelo se ejecuta en este equipo; no se usa un servidor en la nube.</p></section>
         </div>
         <section id="vm-view" class="feature-view" hidden aria-labelledby="vm-title">
           <div class="feature-heading"><div><p class="eyebrow">ENTORNO LOCAL</p><h2 id="vm-title">Ordenador Linux virtual</h2><p class="subhead">Debian XFCE ejecutándose en este PC, con disco persistente.</p></div><span id="vm-status" class="status-label">Comprobando…</span></div>
@@ -45,7 +45,7 @@
             <button id="vm-refresh" class="secondary-button">Actualizar estado</button>
             <button id="vm-installed" class="secondary-button" hidden>Ya instalé Debian</button>
           </div>
-          <p id="vm-help" class="feature-help">La primera vez, ejecuta PREPARAR_LINUX.bat y después INICIAR_TRABAJODOR.bat. En el instalador selecciona el escritorio XFCE.</p>
+          <p id="vm-help" class="feature-help">La primera vez, ejecuta bash PREPARAR_EDUCAANDOS.sh y después bash INICIAR_EDUCAANDOS.sh. En el instalador selecciona el escritorio XFCE.</p>
           <div id="vm-screen-wrap" class="vm-screen-wrap">
             <div id="vm-placeholder" class="vm-placeholder"><span class="vm-placeholder-icon">▣</span><b>El escritorio Linux aparecerá aquí</b><span>Inicia la máquina virtual para conectar el teclado, ratón y pantalla.</span></div>
             <div id="vm-screen" class="vm-screen" aria-label="Escritorio Linux"></div>
@@ -55,7 +55,7 @@
         </section>
 
         <section id="moodle-view" class="feature-view" hidden aria-labelledby="moodle-title">
-          <div class="feature-heading"><div><p class="eyebrow">ASISTENTE ACADÉMICO LOCAL</p><h2 id="moodle-title">Ayudante de Moodle</h2><p class="subhead">Lee actividades y prepara borradores con el modelo portable que viaja en tu USB. No necesita Ollama.</p></div><span id="ollama-status" class="status-label">Comprobando IA…</span></div>
+          <div class="feature-heading"><div><p class="eyebrow">ASISTENTE ACADÉMICO LOCAL</p><h2 id="moodle-title">Ayudante de Moodle</h2><p class="subhead">Lee actividades y prepara borradores con el modelo portable que viaja en tu USB. No necesita Ollama.</p></div><span id="llm-status" class="status-label">Comprobando IA…</span></div>
           <div class="moodle-connect panel">
             <div class="panel-heading"><div><h3>Conectar Moodle</h3><p>Usa un token de servicio web HTTPS. No se guarda al cerrar Trabajodor.</p></div><span id="moodle-status" class="status-label">Desconectado</span></div>
             <div class="connect-grid"><label>Dirección de Moodle<input id="moodle-url" type="url" placeholder="https://tu-centro.es/moodle" autocomplete="url"></label><label>Token de servicio web<input id="moodle-token" type="password" placeholder="Token REST de Moodle" autocomplete="off"></label></div>
