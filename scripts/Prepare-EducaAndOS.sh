@@ -5,7 +5,9 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TOOLS="$ROOT/tools"
 DATA="$ROOT/data"
 MODEL_DIR="$DATA/models"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/trabajodor-prepare.XXXXXX")"
+# Keep extraction and download scratch files on the USB, not the classroom PC's internal disk.
+mkdir -p "$DATA"
+TMP="$(mktemp -d "$DATA/.prepare-tmp.XXXXXX")"
 mkdir -p "$TOOLS" "$MODEL_DIR"
 cleanup() {
   rm -rf "$TMP"
@@ -44,7 +46,7 @@ fi
 rm -f "$EXEC_PROBE"
 
 TMP_FREE_KB="$(df -Pk "$TMP" | awk 'NR==2 {print $4}')"
-(( TMP_FREE_KB >= 500000 )) || fail "Necesitas al menos 500 MB libres en el almacenamiento temporal del sistema para preparar los archivos."
+(( TMP_FREE_KB >= 500000 )) || fail "Necesitas al menos 500 MB libres en la USB para los archivos temporales de preparación."
 
 FREE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
 (( FREE_KB >= 12000000 )) || fail "Necesitas al menos 12 GB libres para preparar modelo, motor e ISO. La USB no tiene espacio suficiente."
