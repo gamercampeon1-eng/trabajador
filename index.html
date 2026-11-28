@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101522">
+  <meta name="description" content="Trabajodor: espacio de trabajo web para tareas y herramientas de robótica.">
+  <title>Trabajodor — Espacio de trabajo</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Trabajodor inicio"><span class="brand-mark">T</span><span>trabajodor<small>ESPACIO DE TRABAJO</small></span></a>
+      <div class="nav-label">ESPACIO</div>
+      <button class="nav-item active" data-view="workspace"><span>▦</span> Mi espacio</button>
+      <button class="nav-item" data-view="tasks"><span>☷</span> Tareas</button>
+      <button class="nav-item" data-view="files"><span>▤</span> Archivos</button>
+      <div class="nav-label tools-label">HERRAMIENTAS</div>
+      <button class="nav-item" data-view="robotics"><span>⌘</span> Robótica</button>
+      <button class="nav-item" data-view="computer"><span>▣</span> Ordenador virtual</button>
+      <div class="sidebar-bottom"><div class="connection"><i></i><span><b>Entorno remoto</b><small>No conectado</small></span></div><p>Versión inicial · modo local</p></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div class="crumb">Trabajodor <span>/</span> <b id="crumb-current">Mi espacio</b></div><div class="top-actions"><span class="mode-pill">● Modo demostración</span><button class="avatar" aria-label="Perfil">U</button></div></header>
+      <section class="content">
+        <div class="welcome"><div><p class="eyebrow">TU ESPACIO DE TRABAJO</p><h1 id="page-title">¿Qué vamos a construir hoy?</h1><p class="subhead">Organiza tus tareas y prepara tu entorno de robótica desde el navegador.</p></div><span class="date-chip">PRIMERA VERSIÓN</span></div>
+        <div class="status-banner"><span class="status-icon">!</span><div><b>El ordenador virtual todavía no está conectado</b><p>Esta interfaz ya funciona en el navegador. Para ejecutar programas en una máquina remota hará falta configurar un servidor seguro.</p></div><button id="status-details" class="text-button">Ver estado</button></div>
+        <div class="section-heading"><h2>Tu espacio</h2><span>Accesos rápidos</span></div>
+        <div class="quick-grid">
+          <button class="quick-card" data-view="tasks"><span class="tile-icon violet">☷</span><b>Mis tareas</b><small>Planifica lo que quieres hacer</small><span class="card-arrow">↗</span></button>
+          <button class="quick-card" data-view="robotics"><span class="tile-icon blue">⌘</span><b>Robótica</b><small>Prepara proyectos y prácticas</small><span class="card-arrow">↗</span></button>
+          <button class="quick-card" data-view="computer"><span class="tile-icon green">▣</span><b>Ordenador virtual</b><small>Estado y conexión del entorno</small><span class="card-arrow">↗</span></button>
+        </div>
+        <div class="work-grid">
+          <section class="panel task-panel"><div class="panel-heading"><div><h2>Lista de tareas</h2><p>Empieza por un objetivo pequeño.</p></div><button id="add-task" class="small-button">＋ Añadir</button></div><form id="task-form" class="task-form" hidden><input id="task-input" maxlength="120" placeholder="Escribe una tarea…" aria-label="Nueva tarea" required><button type="submit">Guardar</button></form><ul id="task-list" class="task-list"><li class="empty-state">Todavía no hay tareas. Añade la primera.</li></ul></section>
+          <section class="panel assistant-panel"><div class="panel-heading"><div><h2>Asistente de trabajo</h2><p>Una ayuda para organizar el siguiente paso.</p></div><span class="assistant-dot"></span></div><div id="chat-log" class="chat-log" aria-live="polite"><div class="message assistant-message">¡Hola! Puedo ayudarte a dividir un proyecto en pasos. En esta versión el chat es una demostración: aún no está conectado a un modelo de IA.</div></div><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="500" placeholder="Escribe una idea o una tarea…" aria-label="Mensaje" required><button type="submit" aria-label="Enviar mensaje">↑</button></form><p class="fine-print">No se envía nada a un servidor en esta versión.</p></section>
+        </div>
+        <footer>Trabajodor <span>·</span> Construido por etapas, con seguridad primero.</footer>
+      </section>
+    </main>
+  </div>
+  <dialog id="status-dialog"><div class="dialog-head"><h2>Estado del entorno</h2><button id="close-dialog" aria-label="Cerrar">×</button></div><p><b>Interfaz:</b> disponible en el navegador.</p><p><b>Ordenador remoto:</b> no configurado.</p><p><b>Ejecución de código:</b> desactivada. No se ejecutan comandos ni programas desde esta página.</p><p class="dialog-note">Siguiente etapa: elegir y configurar un proveedor de entorno remoto aislado, con límites de recursos y autenticación.</p></dialog>
+  <script src="app.js"></script>
+</body>
+</html>
