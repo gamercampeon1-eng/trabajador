@@ -51,7 +51,7 @@ document.querySelectorAll("[data-view]").forEach((button) => {
       byId("task-panel").scrollIntoView({ behavior: "smooth", block: "center" });
       byId("add-task").focus({ preventScroll: true });
     } else if (view === "computer") refreshVmStatus();
-    else if (view === "moodle") { refreshLocalModelStatus(); refreshMoodleStatus(); }
+    else if (view === "moodle") { refreshLocalModelStatus(); refreshMoodleStatus(); refreshSavedDrafts(); }
     else if (unavailableViews[view]) openStatusDialog(unavailableViews[view].title, unavailableViews[view].body);
   });
 });
@@ -371,9 +371,10 @@ byId("moodle-connect").addEventListener("click", async () => {
 });
 
 async function loadMoodleAssignments() {
+  byId("moodle-load").disabled = true;
   try {
     const result = await apiRequest("/api/moodle/assignments");
-    moodleAssignments = result.assignments || [];
+    moodleAssignments = (result.assignments || []).slice().sort((a, b) => (a.dueDate || Number.MAX_SAFE_INTEGER) - (b.dueDate || Number.MAX_SAFE_INTEGER));
     const select = byId("moodle-assignments");
     select.replaceChildren();
     const first = document.createElement("option");
@@ -383,12 +384,69 @@ async function loadMoodleAssignments() {
     for (const assignment of moodleAssignments) {
       const option = document.createElement("option");
       option.value = String(assignment.id);
-      option.textContent = assignment.course + " — " + assignment.name;
+      const due = assignment.dueDate ? " · " + new Date(assignment.dueDate * 1000).toLocaleDateString("es-ES") : "";
+      option.textContent = assignment.course + " — " + assignment.name + due;
       select.append(option);
     }
     select.disabled = moodleAssignments.length === 0;
-    byId("moodle-assignment-info").textContent = "Se han cargado " + moodleAssignments.length + " actividades.";
+    byId("agent-generate-all").disabled = moodleAssignments.length === 0;
+    byId("moodle-assignment-info").textContent = "Se han cargado " + moodleAssignments.length + " actividades, ordenadas por fecha de entrega.";
+    await refreshSavedDrafts();
+  } catch (error) {
+    byId("moodle-message").textContent = error.message;
+    byId("agent-generate-all").disabled = true;
+  } finally { byId("moodle-load").disabled = !moodleAssignments.length; }
+}
+
+function showDraft(content) {
+  lastDraft = content;
+  byId("agent-output").textContent = content;
+  byId("agent-copy").disabled = false;
+  byId("agent-download").disabled = false;
+}
+
+async function saveDraft(name, content) {
+  await apiRequest("/api/agent/drafts", { method: "POST", body: JSON.stringify({ name, content }) });
+  await refreshSavedDrafts();
+}
+
+async function refreshSavedDrafts() {
+  const list = byId("agent-saved-drafts");
+  if (!list) return;
+  try {
+    const result = await apiRequest("/api/agent/drafts");
+    list.replaceChildren();
+    const drafts = result.drafts || [];
+    if (!drafts.length) {
+      const empty = document.createElement("span");
+      empty.className = "fine-print";
+      empty.textContent = "Todavía no hay borradores guardados.";
+      list.append(empty);
+      return;
+    }
+    for (const draft of drafts.slice(0, 30)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "saved-draft-button";
+      button.textContent = draft.name.replace(/^draft-/, "").replace(/\.md$/, "") + " · " + Math.max(1, Math.round(draft.size / 1024)) + " KB";
+      button.addEventListener("click", () => openSavedDraft(draft.name));
+      list.append(button);
+    }
+  } catch (error) {
+    list.textContent = "No se pudieron leer los borradores: " + error.message;
+  }
+}
+
+async function openSavedDraft(name) {
+  try {
+    const result = await apiRequest("/api/agent/drafts/" + encodeURIComponent(name));
+    showDraft(result.content);
+    byId("moodle-assignment-info").textContent = "Borrador recuperado de la USB: " + result.name;
   } catch (error) { byId("moodle-message").textContent = error.message; }
+}
+
+function draftFileName(assignmentId) {
+  return assignmentId ? "draft-" + String(assignmentId) + ".md" : "draft-manual-" + Date.now() + ".md";
 }
 
 byId("moodle-load").addEventListener("click", loadMoodleAssignments);
@@ -398,18 +456,20 @@ byId("moodle-disconnect").addEventListener("click", async () => {
     moodleAssignments = [];
     byId("moodle-assignments").replaceChildren(new Option("Conecta Moodle para cargar actividades", ""));
     byId("moodle-assignments").disabled = true;
+    byId("agent-generate-all").disabled = true;
     byId("moodle-assignment-info").textContent = "Todavía no hay ninguna actividad seleccionada.";
     setStatus("moodle-status", "Desconectado", "neutral");
     byId("moodle-disconnect").disabled = true;
     byId("moodle-load").disabled = true;
-    byId("moodle-message").textContent = "Token eliminado de la memoria de Trabajodor.";
+    byId("moodle-message").textContent = "Token eliminado de la memoria. Los borradores permanecen en la USB.";
   } catch (error) { byId("moodle-message").textContent = error.message; }
 });
 byId("moodle-assignments").addEventListener("change", () => {
   const assignment = moodleAssignments.find((item) => String(item.id) === byId("moodle-assignments").value);
   if (!assignment) { byId("moodle-assignment-info").textContent = "Todavía no hay ninguna actividad seleccionada."; return; }
   const due = assignment.dueDate ? new Date(assignment.dueDate * 1000).toLocaleString("es-ES") : "Sin fecha indicada";
-  byId("moodle-assignment-info").textContent = assignment.course + " · " + assignment.name + "\nEntrega: " + due + "\n\n" + assignment.intro.slice(0, 5000);
+  const attachments = assignment.attachments?.length ? "\nAdjuntos detectados: " + assignment.attachments.map((item) => item.name).join(", ") : "";
+  byId("moodle-assignment-info").textContent = assignment.course + " · " + assignment.name + "\nEntrega: " + due + "\n\n" + assignment.intro.slice(0, 5000) + attachments;
 });
 
 byId("agent-generate").addEventListener("click", async () => {
@@ -419,19 +479,22 @@ byId("agent-generate").addEventListener("click", async () => {
     byId("agent-output").textContent = "Selecciona una actividad de Moodle o pega el enunciado.";
     return;
   }
-  const assignment = moodleAssignments.find((item) => String(item.id) === assignmentId);
-  const fullTask = task;
   byId("agent-generate").disabled = true;
-  byId("agent-output").textContent = "El modelo local está trabajando. La primera respuesta puede tardar mientras carga el modelo…";
+  byId("agent-generate-all").disabled = true;
+  byId("agent-output").textContent = "El modelo local está preparando el trabajo…";
   try {
     const result = await apiRequest("/api/agent/generate", {
       method: "POST",
-      body: JSON.stringify({ task: fullTask, assignmentId: assignmentId || undefined, model: byId("agent-model").value.trim() })
+      body: JSON.stringify({ task, assignmentId: assignmentId || undefined })
     });
-    lastDraft = result.answer;
-    byId("agent-output").textContent = lastDraft;
-    byId("agent-copy").disabled = false;
-    byId("agent-download").disabled = false;
+    showDraft(result.answer);
+    try {
+      const filename = draftFileName(assignmentId);
+      await saveDraft(filename, result.answer);
+      byId("moodle-message").textContent = "Borrador guardado en la memoria USB: " + filename;
+    } catch (saveError) {
+      byId("moodle-message").textContent = "El borrador está visible, pero no se pudo guardar en la USB: " + saveError.message;
+    }
     setStatus("llm-status", "Borrador generado · " + result.model, "good");
   } catch (error) {
     lastDraft = "";
@@ -439,7 +502,70 @@ byId("agent-generate").addEventListener("click", async () => {
     byId("agent-copy").disabled = true;
     byId("agent-download").disabled = true;
     await refreshLocalModelStatus();
-  } finally { byId("agent-generate").disabled = false; }
+  } finally {
+    byId("agent-generate").disabled = false;
+    byId("agent-generate-all").disabled = moodleAssignments.length === 0;
+  }
+});
+
+let cancelBatchRequested = false;
+byId("agent-generate-all").addEventListener("click", async () => {
+  if (!moodleAssignments.length) return;
+  cancelBatchRequested = false;
+  const queue = moodleAssignments.slice();
+  const succeeded = [];
+  const failed = [];
+  byId("agent-generate-all").disabled = true;
+  byId("agent-generate").disabled = true;
+  byId("agent-cancel-all").hidden = false;
+  byId("agent-cancel-all").disabled = false;
+  byId("agent-copy").disabled = true;
+  byId("agent-download").disabled = true;
+  byId("agent-output").textContent = "Preparando " + queue.length + " actividades, ordenadas por fecha de entrega…";
+  for (let index = 0; index < queue.length; index += 1) {
+    if (cancelBatchRequested) break;
+    const assignment = queue[index];
+    byId("agent-output").textContent = "Trabajando en " + (index + 1) + " de " + queue.length + ": " + assignment.course + " — " + assignment.name + "\nEl modelo está resolviendo la actividad. No cierres Trabajodor durante este proceso.";
+    try {
+      const result = await apiRequest("/api/agent/generate", {
+        method: "POST",
+        body: JSON.stringify({ task: "", assignmentId: String(assignment.id) })
+      });
+      const filename = draftFileName(assignment.id);
+      await saveDraft(filename, result.answer);
+      succeeded.push({ name: assignment.name, filename });
+      setStatus("llm-status", "Preparadas " + succeeded.length + " de " + queue.length, "good");
+    } catch (error) {
+      failed.push({ name: assignment.name, error: error.message });
+    }
+  }
+  const lines = [
+    "Proceso terminado.",
+    "Borradores guardados: " + succeeded.length,
+    "No se pudieron preparar: " + failed.length,
+    cancelBatchRequested ? "Cancelado por el usuario; la actividad en curso terminó antes de detenerse." : "",
+    "",
+    ...succeeded.map((item) => "✓ " + item.name + " → " + item.filename),
+    ...failed.map((item) => "✗ " + item.name + " → " + item.error),
+    "",
+    "Los borradores están guardados en la USB. Ábrelos desde la lista para revisarlos."
+  ].filter(Boolean);
+  byId("agent-output").textContent = lines.join("\n");
+  lastDraft = "";
+  byId("agent-copy").disabled = true;
+  byId("agent-download").disabled = true;
+  byId("agent-generate").disabled = false;
+  byId("agent-generate-all").disabled = moodleAssignments.length === 0;
+  byId("agent-cancel-all").hidden = true;
+  byId("agent-cancel-all").disabled = true;
+  await refreshSavedDrafts();
+  if (failed.length) byId("moodle-message").textContent = "Se guardaron " + succeeded.length + " borradores; " + failed.length + " actividades necesitan revisión.";
+  else byId("moodle-message").textContent = "Todos los borradores listados por Moodle se guardaron en la USB. Revisa cada uno antes de usarlo.";
+});
+byId("agent-cancel-all").addEventListener("click", () => {
+  cancelBatchRequested = true;
+  byId("agent-cancel-all").disabled = true;
+  byId("moodle-message").textContent = "El lote se cancelará al terminar la actividad actual.";
 });
 
 byId("agent-copy").addEventListener("click", async () => {
