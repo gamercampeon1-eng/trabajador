@@ -153,7 +153,7 @@ try {
   Write-Host "QEMU: AppImage comunitaria verificada"
   Write-Host "Debian DVD-1: verificado"
   Write-Host "En EducaAndOS ejecuta: bash PREPARAR_EDUCAANDOS.sh y luego bash INICIAR_EDUCAANDOS.sh"
-  Write-Host "No necesitas Ollama ni instalar nada globalmente."
+  Write-Host "Ollama no es necesario; no se instala nada globalmente."
 }
 finally {
   Remove-Item $Temp -Recurse -Force -ErrorAction SilentlyContinue
