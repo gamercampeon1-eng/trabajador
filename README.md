@@ -14,12 +14,14 @@ La rama `main` ya contiene una primera implementación del runtime local:
 
 **Importante:** el código y las pruebas automáticas están en el repositorio, pero todavía no se ha probado el arranque de QEMU, el escritorio Debian ni el modelo en un portátil real con EducaAndOS. No se debe considerar el ordenador Linux «instalado» hasta completar la preparación e instalación inicial indicada abajo.
 
-## Preparar la memoria USB desde Windows
+## Compartirlo con amigos e instalarlo en una USB
 
-La memoria de 128 GB debe estar en exFAT o NTFS (no FAT32) y tener al menos 12 GB libres para el conjunto inicial.
+El instalador sencillo es `INSTALAR_TRABAJODOR.bat`. Cada amigo debe descargar una copia del repositorio y ejecutarlo en Windows con la USB conectada. Este instalador prepara la USB para EducaAndOS; **no es una aplicación nativa de Windows**. No compartáis una USB con datos personales ni copiéis tokens de Moodle: cada persona debe conectar su propia cuenta y usar su propio almacenamiento.
+
+La memoria USB debe estar en exFAT o NTFS (no FAT32) y tener al menos 12 GB libres. La preparación requiere Internet y puede tardar bastante por las descargas grandes.
 
 1. Descarga el repositorio completo en la memoria USB.
-2. En un PC Windows con Internet, ejecuta `PREPARAR_USB_WINDOWS.bat`.
+2. En un PC Windows con Internet, ejecuta `INSTALAR_TRABAJODOR.bat` (o el preparador avanzado `PREPARAR_USB_WINDOWS.bat`).
 3. El preparador descarga y verifica Node portable para Linux, llama.cpp, Qwen3 4B Q4_K_M, QEMU-AppImage y el DVD-1 de Debian. También instala en la USB las dependencias JavaScript de noVNC y WebSocket.
 4. Deja que termine y expulsa la memoria de forma segura.
 
