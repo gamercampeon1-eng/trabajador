@@ -118,23 +118,12 @@ else
   printf '\n[4/4] El modelo Qwen3 4B ya está verificado en la USB.\n'
 fi
 
-# QEMU: preferimos los binarios del sistema; si faltan, se prepara una AppImage portable verificada por digest de GitHub.
-QEMU_BIN="$(command -v qemu-system-x86_64 || true)"
-QEMU_IMG="$(command -v qemu-img || true)"
+# QEMU: incluir motor portable, aunque el PC de preparación ya tenga QEMU instalado.
+QEMU_BIN="$TOOLS/qemu/qemu-system-x86_64"
+QEMU_IMG="$TOOLS/qemu/qemu-img"
 mkdir -p "$TOOLS/qemu"
-if [[ -n "$QEMU_BIN" && -n "$QEMU_IMG" ]]; then
-  cat > "$TOOLS/qemu/qemu-system-x86_64" <<EOF
-#!/bin/sh
-exec "$QEMU_BIN" "\$@"
-EOF
-  cat > "$TOOLS/qemu/qemu-img" <<EOF
-#!/bin/sh
-exec "$QEMU_IMG" "\$@"
-EOF
-  chmod +x "$TOOLS/qemu/qemu-system-x86_64" "$TOOLS/qemu/qemu-img"
-  printf '\nQEMU del sistema detectado y enlazado desde la USB.\n'
-else
-  printf '\nNo hay QEMU del sistema. Descargando QEMU-AppImage portable (sin instalación global)...\n'
+if [[ ! -x "$QEMU_BIN" || ! -x "$QEMU_IMG" ]]; then
+  printf '\nDescargando QEMU-AppImage portable (sin instalación global)...\n'
   python3 - "$TMP/qemu-meta.txt" <<'PY'
 import json, re, sys, urllib.request
 req = urllib.request.Request(
@@ -145,10 +134,8 @@ with urllib.request.urlopen(req, timeout=30) as response:
     release = json.load(response)
 assets = release.get("assets", [])
 candidates = [a for a in assets if a.get("name","").lower().endswith(".appimage") and re.search(r"x86[_-]64|amd64", a.get("name",""), re.I)]
-if not candidates:
-    candidates = [a for a in assets if a.get("name","").lower().endswith(".appimage")]
 if len(candidates) != 1:
-    raise SystemExit("No se pudo identificar una AppImage x86_64 única de QEMU.")
+    raise SystemExit("No se pudo identificar una AppImage QEMU x86_64 única.")
 asset = candidates[0]
 digest = asset.get("digest") or ""
 if not digest.startswith("sha256:"):
@@ -164,19 +151,22 @@ PY
   [[ "$ACTUAL" == "$QEMU_SHA" ]] || fail "El SHA-256 de QEMU-AppImage no coincide con GitHub."
   mv "$QEMU_APP.part" "$QEMU_APP"
   chmod +x "$QEMU_APP"
-  cat > "$TOOLS/qemu/qemu-system-x86_64" <<'EOF'
+  cat > "$QEMU_BIN" <<'EOF'
 #!/bin/sh
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
 exec "$DIR/QEMU-x86_64.AppImage" qemu-system-x86_64 "$@"
 EOF
-  cat > "$TOOLS/qemu/qemu-img" <<'EOF'
+  cat > "$QEMU_IMG" <<'EOF'
 #!/bin/sh
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
 exec "$DIR/QEMU-x86_64.AppImage" qemu-img "$@"
 EOF
-  chmod +x "$TOOLS/qemu/qemu-system-x86_64" "$TOOLS/qemu/qemu-img"
-  printf 'QEMU portable preparado. El empaquetado AppImage procede de un proyecto comunitario.\n'
+  chmod +x "$QEMU_BIN" "$QEMU_IMG"
+else
+  printf '\nQEMU portable ya está preparado en la memoria USB.\n'
 fi
+"$QEMU_BIN" --version >/dev/null 2>&1 || fail "QEMU portable no arranca. Revisa compatibilidad de AppImage en este EducaAndOS."
+"$QEMU_IMG" --version >/dev/null 2>&1 || fail "qemu-img portable no arranca en este EducaAndOS."
 
 # ISO de instalación Debian estable: selección dinámica y verificación SHA-512 del directorio oficial.
 printf '\\nDescargando el DVD-1 de Debian estable para poder instalarlo sin Internet y verificando SHA-512...\\n'
