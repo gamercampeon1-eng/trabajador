@@ -428,7 +428,10 @@ async function refreshSavedDrafts() {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "saved-draft-button";
-      button.textContent = draft.name.replace(/^draft-/, "").replace(/\.md$/, "") + " · " + Math.max(1, Math.round(draft.size / 1024)) + " KB";
+      const idMatch = draft.name.match(/^draft-([0-9]+)\.md$/);
+      const assignment = idMatch ? moodleAssignments.find((item) => String(item.id) === idMatch[1]) : null;
+      const label = assignment ? assignment.course + " — " + assignment.name : draft.name.replace(/^draft-/, "").replace(/\.md$/, "");
+      button.textContent = label + " · " + Math.max(1, Math.round(draft.size / 1024)) + " KB";
       button.addEventListener("click", () => openSavedDraft(draft.name));
       list.append(button);
     }
