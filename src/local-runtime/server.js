@@ -6,7 +6,8 @@ import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { VmManager } from "./vm-manager.js";
-import { MoodleConnector, generateAssignmentDraft, ollamaStatus } from "./moodle-agent.js";
+import { MoodleConnector, generateAssignmentDraft, chatWithLocalModel } from "./moodle-agent.js";
+import { LocalModelManager } from "./llm-manager.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HOST = "127.0.0.1";
@@ -22,6 +23,7 @@ const MIME = {
 };
 const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "linux-vm") });
 const moodle = new MoodleConnector();
+const modelManager = new LocalModelManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "models") });
 const tickets = new Map();
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
 
@@ -104,7 +106,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/health" && req.method === "GET") return send(res, 200, { ok: true, localOnly: true });
 
     if (url.pathname === "/api/vm/status" && req.method === "GET") return send(res, 200, await vm.status());
-    if (url.pathname === "/api/ollama/status" && req.method === "GET") return send(res, 200, await ollamaStatus());
+    if (url.pathname === "/api/llm/status" && req.method === "GET") return send(res, 200, await modelManager.status());
 
     if (url.pathname === "/api/moodle/status" && req.method === "GET") return send(res, 200, moodle.status());
     if (url.pathname === "/api/moodle/assignments" && req.method === "GET") {
@@ -114,6 +116,14 @@ const server = http.createServer(async (req, res) => {
 
     if (["POST", "PUT", "DELETE"].includes(req.method) && !checkAction(req)) {
       return reject(res, 403, "Acción local no autorizada. Recarga Trabajodor desde su dirección local.");
+    }
+
+    if (url.pathname === "/api/llm/start" && req.method === "POST") return send(res, 200, await modelManager.start());
+    if (url.pathname === "/api/llm/stop" && req.method === "POST") return send(res, 200, await modelManager.stop());
+    if (url.pathname === "/api/llm/chat" && req.method === "POST") {
+      const body = await readJson(req);
+      const result = await chatWithLocalModel({ messages: body.messages, baseUrl: modelManager.baseUrl });
+      return send(res, 200, result);
     }
 
     if (url.pathname === "/api/vm/prepare" && req.method === "POST") {
@@ -145,10 +155,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const assignment = body.assignmentId ? moodle.findAssignment(body.assignmentId) : null;
       if (body.assignmentId && !assignment) return reject(res, 404, "No encuentro esa actividad. Actualiza la lista de Moodle.");
+      await modelManager.start();
       const result = await generateAssignmentDraft({
         task: body.task,
         assignment,
-        model: body.model || process.env.OLLAMA_MODEL || "qwen3:8b",
+        baseUrl: modelManager.baseUrl,
       });
       return send(res, 200, result);
     }
@@ -212,6 +223,7 @@ server.listen(PORT, HOST, () => {
 async function shutdown() {
   clearInterval(purge);
   await vm.stop().catch(() => {});
+  await modelManager.stop().catch(() => {});
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 25000).unref();
 }
