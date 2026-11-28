@@ -55,12 +55,12 @@
         </section>
 
         <section id="moodle-view" class="feature-view" hidden aria-labelledby="moodle-title">
-          <div class="feature-heading"><div><p class="eyebrow">ASISTENTE ACADÉMICO LOCAL</p><h2 id="moodle-title">Ayudante de Moodle</h2><p class="subhead">Lee actividades y prepara borradores con tu modelo local de Ollama.</p></div><span id="ollama-status" class="status-label">Comprobando IA…</span></div>
+          <div class="feature-heading"><div><p class="eyebrow">ASISTENTE ACADÉMICO LOCAL</p><h2 id="moodle-title">Ayudante de Moodle</h2><p class="subhead">Lee actividades y prepara borradores con el modelo portable que viaja en tu USB. No necesita Ollama.</p></div><span id="ollama-status" class="status-label">Comprobando IA…</span></div>
           <div class="moodle-connect panel">
             <div class="panel-heading"><div><h3>Conectar Moodle</h3><p>Usa un token de servicio web HTTPS. No se guarda al cerrar Trabajodor.</p></div><span id="moodle-status" class="status-label">Desconectado</span></div>
             <div class="connect-grid"><label>Dirección de Moodle<input id="moodle-url" type="url" placeholder="https://tu-centro.es/moodle" autocomplete="url"></label><label>Token de servicio web<input id="moodle-token" type="password" placeholder="Token REST de Moodle" autocomplete="off"></label></div>
-            <div class="feature-toolbar"><button id="moodle-connect" class="primary-button">Conectar</button><button id="moodle-disconnect" class="secondary-button" disabled>Desconectar</button><button id="moodle-load" class="secondary-button" disabled>Actualizar actividades</button></div>
-            <p id="moodle-message" class="feature-help">El administrador del centro debe habilitar los servicios web REST para que se puedan leer las actividades.</p>
+            <div class="feature-toolbar"><button id="moodle-connect" class="primary-button">Conectar</button><button id="moodle-disconnect" class="secondary-button" disabled>Desconectar</button><button id="moodle-load" class="secondary-button" disabled>Actualizar actividades</button><button id="llm-start" class="secondary-button">Encender IA local</button><button id="llm-stop" class="secondary-button" disabled>Apagar IA</button></div>
+            <p id="moodle-message" class="feature-help">El administrador del centro debe habilitar los servicios web REST para leer las actividades. Si no está permitido, pega el enunciado manualmente.</p>
           </div>
           <div class="panel assignment-panel">
             <div class="panel-heading"><div><h3>Actividad</h3><p>Elige una tarea de Moodle o pega el enunciado manualmente.</p></div></div>
@@ -68,8 +68,8 @@
             <p id="moodle-assignment-info" class="assignment-info">Todavía no hay ninguna actividad seleccionada.</p>
             <label for="agent-task">Enunciado o información adicional</label>
             <textarea id="agent-task" rows="6" maxlength="24000" placeholder="Pega aquí el enunciado, las preguntas y los materiales si no conectas Moodle…"></textarea>
-            <div class="agent-controls"><label>Modelo local<input id="agent-model" value="qwen3:8b" maxlength="100"></label><button id="agent-generate" class="primary-button">✦ Preparar trabajo</button></div>
-            <p class="fine-print">El modelo trabaja en tu PC. La primera respuesta puede tardar mientras carga Qwen. No se envían tareas ni se pulsan botones de entrega.</p>
+            <div class="agent-controls"><label>Modelo local<input id="agent-model" value="Qwen3-4B-Q4_K_M" maxlength="100" readonly></label><button id="agent-generate" class="primary-button">✦ Preparar trabajo</button></div>
+            <p class="fine-print">El modelo Qwen3 4B se ejecuta desde la USB en tu PC, sin Ollama. La primera respuesta puede tardar mientras carga el modelo. No se envían tareas ni se pulsan botones de entrega.</p>
           </div>
           <div class="panel draft-panel"><div class="panel-heading"><div><h3>Borrador del trabajo</h3><p>Revísalo, comprueba los pasos y edítalo antes de usarlo.</p></div><div class="task-actions"><button id="agent-copy" class="small-button" disabled>Copiar</button><button id="agent-download" class="small-button" disabled>Descargar .md</button></div></div><pre id="agent-output" class="agent-output">Tu borrador aparecerá aquí.</pre></div>
           <p class="academic-note">Trabajodor puede ayudarte a resolver y comprender las actividades. Tú revisas el trabajo y realizas personalmente la entrega en Moodle.</p>
