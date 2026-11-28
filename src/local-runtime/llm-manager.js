@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import net from "node:net";
+import crypto from "node:crypto";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const readable = async (file) => { try { await fs.access(file); return true; } catch { return false; } };
@@ -21,6 +21,7 @@ export class LocalModelManager {
     this.dataDir = dataDir;
     this.env = env;
     this.modelPath = path.join(dataDir, "Qwen3-4B-Q4_K_M.gguf");
+    this.apiKey = crypto.randomBytes(32).toString("base64url");
     this.process = null;
     this.lastError = null;
     this.lastExit = null;
@@ -61,7 +62,7 @@ export class LocalModelManager {
     const stat = model ? await fs.stat(this.modelPath).catch(() => null) : null;
     return {
       engine: "llama.cpp",
-      running: Boolean(this.process && this.process.exitCode === null && !this.process.killed) || await this.health(),
+      running: Boolean(this.process && this.process.exitCode === null && !this.process.killed && await this.health()),
       available: Boolean(binary && model),
       binaryAvailable: Boolean(binary),
       modelAvailable: model,
@@ -85,7 +86,10 @@ export class LocalModelManager {
   }
 
   async start() {
-    if (await this.health()) return { ...(await this.status()), running: true };
+    if (this.process && this.process.exitCode === null && !this.process.killed && await this.health()) {
+      return { ...(await this.status()), running: true };
+    }
+    if (await this.health()) throw new Error("El puerto 11435 ya está ocupado por otro proceso local. Cierra ese proceso antes de iniciar la IA de Trabajodor.");
     const status = await this.status();
     if (!status.available) throw new Error(status.reason);
     if (this.process && this.process.exitCode === null) {
@@ -100,6 +104,8 @@ export class LocalModelManager {
     await fs.mkdir(this.dataDir, { recursive: true });
     const args = [
       "--model", this.modelPath,
+      "--alias", "Qwen3-4B-Q4_K_M",
+      "--api-key", this.apiKey,
       "--host", HOST,
       "--port", String(PORT),
       "--ctx-size", String(status.context),
@@ -153,4 +159,5 @@ export class LocalModelManager {
   }
 
   get baseUrl() { return BASE_URL; }
+  get authorization() { return "Bearer " + this.apiKey; }
 }
