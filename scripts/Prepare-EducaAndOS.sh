@@ -87,7 +87,7 @@ export PATH="$NODE_DIR:$PATH"
 export npm_config_cache="$TOOLS/npm-cache"
 # llama.cpp: binario CPU oficial de la última release estable; requiere un digest SHA-256 publicado por GitHub.
 LLAMA_DIR="$TOOLS/llama"
-LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -perm -u+x -print -quit 2>/dev/null || true)"
+LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -print -quit 2>/dev/null || true)"
 if [[ -z "$LLAMA_BIN" ]]; then
   printf '\n[3/4] Descargando llama.cpp CPU x64 y verificando el digest publicado...\n'
   rm -rf "$TMP/llama" "$TMP/llama.tar.gz"
@@ -122,10 +122,17 @@ PY
   curl -fL --retry 3 "$LLAMA_URL" -o "$TMP/llama.tar.gz"
   ACTUAL="$(sha256sum "$TMP/llama.tar.gz" | awk '{print $1}')"
   [[ "$ACTUAL" == "$LLAMA_SHA" ]] || fail "El SHA-256 de llama.cpp no coincide con GitHub."
-  tar -xzf "$TMP/llama.tar.gz" -C "$LLAMA_DIR"
-  LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -perm -u+x -print -quit)"
+  mkdir -p "$TMP/llama-extracted" "$LLAMA_DIR"
+  tar -xzf "$TMP/llama.tar.gz" -C "$TMP/llama-extracted"
+  # Dereference symlinks on the temporary Linux filesystem before copying to exFAT/NTFS.
+  cp -aL "$TMP/llama-extracted/." "$LLAMA_DIR/"
+  LLAMA_BIN="$(find "$LLAMA_DIR" -type f -name llama-server -print -quit)"
   [[ -n "$LLAMA_BIN" ]] || fail "El paquete verificado no contiene llama-server."
+  chmod u+x "$LLAMA_BIN" 2>/dev/null || true
+  [[ -x "$LLAMA_BIN" ]] || fail "No se puede ejecutar llama-server desde esta USB."
 else
+  chmod u+x "$LLAMA_BIN" 2>/dev/null || true
+  [[ -x "$LLAMA_BIN" ]] || fail "llama-server no se puede ejecutar desde esta USB."
   printf '\n[3/4] llama.cpp portable ya está preparado.\n'
 fi
 
