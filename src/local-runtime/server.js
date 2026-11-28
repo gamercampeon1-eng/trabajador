@@ -24,6 +24,7 @@ const MIME = {
 const vm = new VmManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "linux-vm") });
 const moodle = new MoodleConnector();
 const modelManager = new LocalModelManager({ rootDir: ROOT, dataDir: path.join(ROOT, "data", "models") });
+const draftsDir = path.join(ROOT, "data", "moodle-drafts");
 const tickets = new Map();
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024, perMessageDeflate: false });
 
@@ -146,6 +147,47 @@ const server = http.createServer(async (req, res) => {
       const ticket = crypto.randomBytes(24).toString("base64url");
       tickets.set(ticket, { vncPort, expires: Date.now() + 30000 });
       return send(res, 200, { ticket });
+    }
+
+    if (url.pathname === "/api/agent/drafts" && req.method === "GET") {
+      const entries = await fs.readdir(draftsDir, { withFileTypes: true }).catch((error) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      });
+      const drafts = [];
+      for (const entry of entries) {
+        if (!entry.isFile() || !/^draft-(?:[0-9]{1,14}|manual-[0-9]{13})\.md$/.test(entry.name)) continue;
+        const fullPath = path.join(draftsDir, entry.name);
+        const info = await fs.stat(fullPath).catch(() => null);
+        if (info?.isFile() && info.size <= 100 * 1024) drafts.push({ name: entry.name, size: info.size, modifiedAt: info.mtimeMs });
+      }
+      drafts.sort((a, b) => b.modifiedAt - a.modifiedAt);
+      return send(res, 200, { drafts });
+    }
+    const savedDraft = url.pathname.match(/^\/api\/agent\/drafts\/([^/]+)$/);
+    if (savedDraft && req.method === "GET") {
+      let name;
+      try { name = decodeURIComponent(savedDraft[1]); } catch { return reject(res, 400, "Nombre de borrador no válido."); }
+      if (!/^draft-(?:[0-9]{1,14}|manual-[0-9]{13})\.md$/.test(name)) return reject(res, 400, "Nombre de borrador no válido.");
+      const fullPath = path.join(draftsDir, name);
+      const info = await fs.lstat(fullPath).catch(() => null);
+      if (!info?.isFile() || info.size > 100 * 1024) return reject(res, 404, "No encuentro ese borrador.");
+      return send(res, 200, { name, content: await fs.readFile(fullPath, "utf8") });
+    }
+    if (url.pathname === "/api/agent/drafts" && req.method === "POST") {
+      const body = await readJson(req);
+      const name = String(body.name || "");
+      const content = body.content;
+      if (!/^draft-(?:[0-9]{1,14}|manual-[0-9]{13})\.md$/.test(name)) return reject(res, 400, "Nombre de borrador no válido.");
+      if (typeof content !== "string" || content.trim().length < 10 || Buffer.byteLength(content, "utf8") > 100 * 1024) {
+        return reject(res, 413, "El borrador debe tener texto y no superar 100 KB.");
+      }
+      await fs.mkdir(draftsDir, { recursive: true });
+      const target = path.join(draftsDir, name);
+      const temporary = target + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
+      await fs.writeFile(temporary, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+      await fs.rename(temporary, target);
+      return send(res, 200, { saved: true, name, size: Buffer.byteLength(content, "utf8") });
     }
 
     if (url.pathname === "/api/moodle/connect" && req.method === "POST") {
