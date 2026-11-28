@@ -69,6 +69,12 @@ test("local server serves app and noVNC, and rejects unauthorised actions", asyn
       body: JSON.stringify({ name: "draft-123.md", content: "# Mi actividad\\n\\nBorrador de prueba válido." }),
     });
     assert.equal(draftSave.status, 200);
+    const privateDraftPath = await fetch(origin + "/data/moodle-drafts/draft-123.md");
+    assert.equal(privateDraftPath.status, 404);
+    const privateVmState = await fetch(origin + "/data/linux-vm/state.json");
+    assert.equal(privateVmState.status, 404);
+    const privatePackage = await fetch(origin + "/package.json");
+    assert.equal(privatePackage.status, 404);
     const draftRead = await fetch(origin + "/api/agent/drafts/draft-123.md", { headers: { Cookie: cookie } });
     assert.equal(draftRead.status, 200);
     assert.match((await draftRead.json()).content, /Borrador de prueba/);
