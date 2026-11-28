@@ -163,7 +163,6 @@ export async function generateAssignmentDraft({ task, assignment, baseUrl = "htt
     .map((item) => item.trim()).filter(Boolean).join("\n\nInformación adicional del estudiante:\n");
   if (description.length < 10) throw new Error("Pega el enunciado o selecciona una actividad de Moodle.");
   if (description.length > 24000) throw new Error("El enunciado supera el límite local de 24.000 caracteres.");
-  if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)) throw new Error("Nombre de modelo no válido.");
   const heading = assignment
     ? `Curso: ${assignment.course}\nActividad: ${assignment.name}\nFecha de entrega indicada por Moodle: ${assignment.dueDate ? new Date(assignment.dueDate * 1000).toLocaleString("es-ES") : "No indicada"}\n\n`
     : "";
