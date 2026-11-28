@@ -35,7 +35,7 @@ fi
 
 # Prueba real de permisos de ejecución antes de descargar herramientas grandes.
 EXEC_PROBE="$TOOLS/.exec-check-$.sh"
-printf '#!/bin/sh\\nexit 0\\n' > "$EXEC_PROBE"
+printf '#!/bin/sh\nexit 0\n' > "$EXEC_PROBE"
 chmod u+x "$EXEC_PROBE" 2>/dev/null || true
 if ! "$EXEC_PROBE" >/dev/null 2>&1; then
   rm -f "$EXEC_PROBE"
@@ -62,7 +62,7 @@ if [[ ! -x "$NODE_EXE" ]] || ! "$NODE_EXE" --version >/dev/null 2>&1 || [[ ! -d 
   rm -rf "$TMP/node" "$TMP/node.tar.xz"
   mkdir -p "$TMP/node"
   curl -fsSL --retry 3 https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt -o "$TMP/node-SHASUMS256.txt"
-  NODE_FILE="$(awk '/node-v24\\..*-linux-x64\\.tar\\.xz$/ {print $2}' "$TMP/node-SHASUMS256.txt" | tail -n1 | sed 's/^\\*//')"
+  NODE_FILE="$(awk '$2 ~ /^node-v24[.].*-linux-x64[.]tar[.]xz$/ {print $2}' "$TMP/node-SHASUMS256.txt" | tail -n1 | sed 's/^\*//')"
   [[ -n "$NODE_FILE" ]] || fail "No se encontró el paquete Linux x64 de Node 24."
   NODE_VERSION="${NODE_FILE#node-}"
   NODE_VERSION="${NODE_VERSION%-linux-x64.tar.xz}"
@@ -73,7 +73,7 @@ if [[ ! -x "$NODE_EXE" ]] || ! "$NODE_EXE" --version >/dev/null 2>&1 || [[ ! -d 
   tar -xJf "$TMP/node.tar.xz" -C "$TMP/node"
   NODE_EXTRACT="$TMP/node/node-$NODE_VERSION-linux-x64"
   [[ -x "$NODE_EXTRACT/bin/node" && -f "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" ]] || fail "El paquete portable de Node/npm está incompleto."
-  printf '\\n[2/4] Instalando noVNC y WebSocket dentro de la USB...\\n'
+  printf '\n[2/4] Instalando noVNC y WebSocket dentro de la USB...\n'
   export PATH="$NODE_EXTRACT/bin:$PATH"
   export npm_config_cache="$TOOLS/npm-cache"
   "$NODE_EXTRACT/bin/node" "$NODE_EXTRACT/lib/node_modules/npm/bin/npm-cli.js" install --prefix "$ROOT" --omit=dev --no-audit --no-fund --no-progress
@@ -81,7 +81,7 @@ if [[ ! -x "$NODE_EXE" ]] || ! "$NODE_EXE" --version >/dev/null 2>&1 || [[ ! -d 
   chmod u+x "$NODE_EXE"
   "$NODE_EXE" --version >/dev/null 2>&1 || fail "El binario Node.js no se puede ejecutar desde la USB."
 else
-  printf '\\n[1/4] Node.js portable y dependencias ya preparados.\\n'
+  printf '\n[1/4] Node.js portable y dependencias ya preparados.\n'
 fi
 export PATH="$NODE_DIR:$PATH"
 export npm_config_cache="$TOOLS/npm-cache"
