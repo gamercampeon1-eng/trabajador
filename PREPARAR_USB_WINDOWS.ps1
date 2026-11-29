@@ -1,5 +1,5 @@
-$ErrorActionPreference = "Stop"
 #requires -Version 5.1
+$ErrorActionPreference = "Stop"
 # Trabajodor Windows USB preparer — parser-safe output and PowerShell 5.1 minimum.
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -151,12 +151,12 @@ try {
   Save-Text (Join-Path $Cache "debian-iso.meta") "$IsoName|$IsoSha"
 
   Write-Host ""
-  Write-Host "PREPARACIÓN WINDOWS COMPLETADA" -ForegroundColor Green
-  Write-Host "USB: $Root"
-  Write-Host "Node.js LTS: $Version (Linux portable cacheada)"
-  Write-Host "Qwen3 4B Q4_K_M: verificado"
-  Write-Host "QEMU: AppImage comunitaria verificada"
-  Write-Host "Debian DVD-1: verificado"
+  Write-Host 'PREPARACIÓN WINDOWS COMPLETADA' -ForegroundColor Green
+  Write-Host ('USB: ' + $Root)
+  Write-Host ('Node.js LTS: ' + $Version + ' (Linux portable cacheada)')
+  Write-Host 'Qwen3 4B Q4_K_M: verificado'
+  Write-Host 'QEMU: AppImage comunitaria verificada'
+  Write-Host 'Debian DVD-1: verificado'
   Write-Host ('En EducaAndOS ejecuta: bash PREPARAR_EDUCAANDOS.sh y luego bash INICIAR_EDUCAANDOS.sh')
   Write-Host ('Ollama no es necesario. No se instala nada globalmente.')
 }
