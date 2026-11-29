@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Parse PowerShell preloader without executing downloads
-        shell: pwsh
+        shell: powershell
         run: |
           $tokens = $null
           $errors = $null
