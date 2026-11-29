@@ -157,7 +157,7 @@ try {
   Write-Host "Qwen3 4B Q4_K_M: verificado"
   Write-Host "QEMU: AppImage comunitaria verificada"
   Write-Host "Debian DVD-1: verificado"
-  Write-Host "En EducaAndOS ejecuta: bash PREPARAR_EDUCAANDOS.sh y luego bash INICIAR_EDUCAANDOS.sh"
+  Write-Host ('En EducaAndOS ejecuta: bash PREPARAR_EDUCAANDOS.sh y luego bash INICIAR_EDUCAANDOS.sh')
   Write-Host ('Ollama no es necesario. No se instala nada globalmente.')
 }
 finally {
