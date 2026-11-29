@@ -1,46 +1,35 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-
+title Instalador automatico de Trabajodor
 echo ============================================
-echo   INSTALADOR PORTABLE DE TRABAJODOR
+echo      TRABAJODOR - INSTALADOR AUTOMATICO
 echo ============================================
 echo.
-echo Este instalador prepara una memoria USB para usar
-echo Trabajodor en EducaAndOS. No instala Trabajodor
-echo como una aplicacion nativa de Windows.
+echo Solo tienes que elegir la memoria USB.
+echo El instalador descargara el proyecto y sus componentes.
+echo No formatea la USB ni borra tus otros archivos.
 echo.
-echo Requisitos:
-echo   - USB exFAT o NTFS con al menos 12 GB libres
-echo   - Internet durante la preparacion
-echo   - Windows 10/11 con PowerShell y curl.exe
-echo.
-echo Las descargas se guardan en esta carpeta y se verifican.
-echo No conectes una USB con datos importantes sin copia.
-echo.
-pause
-
-if not exist "%~dp0PREPARAR_USB_WINDOWS.ps1" (
-  echo ERROR: No encuentro PREPARAR_USB_WINDOWS.ps1.
+where curl.exe >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: Windows no encuentra curl.exe.
+  echo Necesitas Windows 10 u 11 actualizado y conexion a Internet.
   pause
   exit /b 1
 )
-
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0PREPARAR_USB_WINDOWS.ps1"
+set "SETUP=%TEMP%\INSTALADOR_AUTOMATICO_USB.ps1"
+echo Descargando el instalador...
+curl.exe --fail --location --retry 3 --silent --show-error "https://raw.githubusercontent.com/gamercampeon1-eng/trabajador/main/INSTALADOR_AUTOMATICO_USB.ps1" --output "%SETUP%"
 if errorlevel 1 (
   echo.
-  echo La preparacion fallo. Lee el mensaje anterior.
+  echo No se pudo descargar el instalador. Comprueba Internet.
   pause
   exit /b 1
 )
-
-echo.
-echo Preparacion terminada.
-echo En EducaAndOS, abre esta carpeta y ejecuta:
-echo   bash PREPARAR_EDUCAANDOS.sh
-echo   bash INICIAR_EDUCAANDOS.sh
-echo.
-echo IMPORTANTE: aun falta validar el funcionamiento en el
-echo equipo real del centro. Si EducaAndOS bloquea USB/noexec,
-echo no intentes saltarte esa restriccion.
-pause
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SETUP%"
+if errorlevel 1 (
+  echo.
+  echo La instalacion no se ha completado. Lee el error anterior.
+  pause
+  exit /b 1
+)
+endlocal
