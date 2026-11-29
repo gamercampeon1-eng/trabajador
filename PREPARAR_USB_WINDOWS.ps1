@@ -1,4 +1,6 @@
 $ErrorActionPreference = "Stop"
+#requires -Version 5.1
+# Trabajodor Windows USB preparer — parser-safe output and PowerShell 5.1 minimum.
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -156,7 +158,7 @@ try {
   Write-Host "QEMU: AppImage comunitaria verificada"
   Write-Host "Debian DVD-1: verificado"
   Write-Host "En EducaAndOS ejecuta: bash PREPARAR_EDUCAANDOS.sh y luego bash INICIAR_EDUCAANDOS.sh"
-  Write-Host "Ollama no es necesario; no se instala nada globalmente."
+  Write-Host ('Ollama no es necesario. No se instala nada globalmente.')
 }
 finally {
   Remove-Item $Temp -Recurse -Force -ErrorAction SilentlyContinue
